@@ -354,6 +354,27 @@ if(api) {
     if(!state.settings.imageModel) throw Error('Configura el proveedor en IA y escribe el modelo de imágenes.');
     await generateImage(async prompt=>[await api.ai(state.settings,[{role:'user',content:prompt}],true)]);
   }));
+  api.onHordeProgress?.(message=>{$('horde-progress').textContent=message;});
+  $('horde-generate').onclick=run(async()=>{
+    const button=$('horde-generate');
+    const cancel=$('horde-cancel');
+    button.disabled=true;
+    cancel.hidden=false;
+    cancel.disabled=false;
+    try {
+      await generateImage(async prompt=>[await api['horde-generate'](prompt)]);
+      $('horde-progress').textContent='Imagen añadida al tablero.';
+    } catch(error) {
+      $('horde-progress').textContent='La generación se detuvo. Consulta el mensaje en el chat de imágenes.';
+      throw error;
+    } finally {button.disabled=false;cancel.hidden=true;}
+  });
+  $('horde-cancel').onclick=run(async()=>{
+    if(await api['horde-cancel']()) {
+      $('horde-cancel').disabled=true;
+      $('horde-progress').textContent='Cancelando solicitud…';
+    }
+  });
   $('flow').onclick=run(()=>api.flow());
   $('flow-activate').onclick=run(async()=>{
     await api['flow-copy-code']();

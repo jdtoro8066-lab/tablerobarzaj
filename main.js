@@ -5,6 +5,7 @@ const {pathToFileURL} = require('node:url');
 const {randomUUID} = require('node:crypto');
 const {createFlowBridge} = require('./flow-bridge');
 const {createDesktopClick} = require('./flow-desktop');
+const {createHorde} = require('./horde');
 const {createUpdater} = require('./updater');
 
 let window;
@@ -58,6 +59,15 @@ handle('download', async (id,name) => {
   if (filePath) { await fs.copyFile(asset(id),filePath); return true; }
   return false;
 });
+const horde=createHorde(app.getVersion(),message=>{
+  if (window && !window.isDestroyed()) window.webContents.send('horde-progress',message);
+},async ({bytes,ext})=>{
+  const id=randomUUID()+'.'+ext;
+  await fs.writeFile(asset(id),bytes);
+  return {id,name:'Imagen de AI Horde.'+ext,preview:id};
+});
+handle('horde-generate',prompt=>horde.generate(prompt));
+handle('horde-cancel',()=>horde.cancel());
 let flow;
 handle('flow', () => shell.openExternal('https://flow.google.com/'));
 handle('flow-copy-code', () => clipboard.writeText(flow.pairingCode()));

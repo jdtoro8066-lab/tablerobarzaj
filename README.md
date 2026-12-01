@@ -23,6 +23,10 @@ Abre **IA**, elige un proveedor y configura la URL base, el modelo y, si corresp
 - **Generar con Flow** usa la extensión incluida y añade las imágenes al tablero.
 - Puedes llevar una copia textual del tablero a ChatGPT con **Copiar tablero**, y pegar de vuelta un plan JSON con **Pegar acciones**.
 
+## Generar imágenes con AI Horde
+
+Abre **Imágenes**, escribe tu instrucción y pulsa **Generar gratis con AI Horde**. Tu texto se envía a una red de equipos voluntarios mediante la clave anónima pública. La solicitud puede quedar en cola y se puede cancelar desde el panel. Cuando termina, la imagen se añade como capa. Esta opción no usa la cuenta de Flow, y la red puede limitar las solicitudes anónimas.
+
 ## Conectar Google Flow
 
 1. Abre `chrome://extensions` en Chrome o `edge://extensions` en Edge. Activa **Modo de desarrollador**, elige **Cargar descomprimida** y selecciona la carpeta `flow-extension` que viene junto a `Barzaj.exe`.

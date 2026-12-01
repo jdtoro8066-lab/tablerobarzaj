@@ -37,7 +37,7 @@ jobs:
           Expand-Archive electron.zip -DestinationPath dist/Barzaj
           Rename-Item dist/Barzaj/electron.exe Barzaj.exe
           New-Item -ItemType Directory dist/Barzaj/resources/app | Out-Null
-          Copy-Item package.json,main.js,preload.js,index.html,style.css,board.js,flow-bridge.js,updater.js,apply-update.ps1,flow-desktop.js,flow-desktop.ps1 dist/Barzaj/resources/app/
+          Copy-Item package.json,main.js,preload.js,index.html,style.css,board.js,flow-bridge.js,updater.js,apply-update.ps1,flow-desktop.js,flow-desktop.ps1,horde.js dist/Barzaj/resources/app/
           Copy-Item README.md dist/Barzaj/
           Copy-Item flow-extension dist/Barzaj/ -Recurse
           Compress-Archive dist/Barzaj Barzaj-Windows-x64.zip
