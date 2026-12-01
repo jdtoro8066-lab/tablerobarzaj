@@ -226,16 +226,13 @@ if(api) {
     if(!((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z')||!undo.length) return;
     e.preventDefault();state.items=JSON.parse(undo.pop());render();save();
   });
-  $('update').onclick=()=>{
-    $('repo').value=state.settings.repo;
-    $('repository').returnValue='';
-    $('repository').showModal();
-  };
-  $('repository').onclose=run(async()=>{
-    if($('repository').returnValue!=='check') return;
-    state.settings.repo=$('repo').value.trim();save();
-    status('Consultando versiones…');
-    status(await api['check-update'](state.settings.repo));
+  $('update').onclick=run(async()=>{
+    status('Consultando actualizaciones de Barzaj…');
+    status(await api['check-update']());
+  });
+  api.onUpdateReady?.(message=>{
+    if(!message.startsWith('No se aplicó')) $('update').textContent='Actualización lista';
+    status(message);
   });
 }
 const settingsFields=['provider','endpoint','model','imageModel'];

@@ -29,9 +29,33 @@ async function relay(message,sender) {
     .catch(()=>{throw Error('No se pudo contactar con Barzaj. Abre Barzaj y vuelve a conectar.');});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Barzaj no aceptó la respuesta.');
+  if (message.op === 'claim' && !result.job && result.version && result.version !== chrome.runtime.getManifest().version) {
+    await refreshBundledExtension(result.version);
+  }
   return result;
 }
 chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
   relay(message,sender).then(sendResponse,error=>sendResponse({error:error.message}));
   return true;
+});
+
+
+async function refreshBundledExtension(version) {
+  try {
+    const response=await fetch(chrome.runtime.getURL('manifest.json'),{cache:'no-store'});
+    if (!response.ok || (await response.json()).version !== version) return;
+    chrome.runtime.reload();
+  } catch { /* Una extensión cargada desde otra carpeta conserva su versión. */ }
+}
+
+chrome.runtime.onInstalled.addListener(({reason})=>{
+  if (reason !== 'update') return;
+  chrome.storage.local.get(['tabId','project']).then(async ({tabId,project})=>{
+    if (!Number.isInteger(tabId) || !project) return;
+    const tab=await chrome.tabs.get(tabId);
+    const url=new URL(tab.url);
+    if (url.origin === 'https://flow.google.com' && projectPattern.exec(url.pathname)?.[1] === project) {
+      await chrome.scripting.executeScript({target:{tabId},files:['flow.js']});
+    }
+  }).catch(()=>{});
 });

@@ -7,7 +7,7 @@ const port = 48173;
 const imageLimit = 20 * 1024 * 1024;
 const types = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/avif':'avif'};
 
-function createFlowBridge(root, assetPath) {
+function createFlowBridge(root, assetPath, version) {
   let token, server, active, lastPoll = 0;
   let syncEnabled = false;
   const synced = [];
@@ -36,7 +36,7 @@ function createFlowBridge(root, assetPath) {
     }
     if (req.url === '/ping') {
       lastPoll = Date.now();
-      return reply(200,{ok:true});
+      return reply(200,{ok:true,version});
     }
     if (req.url === '/claim') {
       lastPoll = Date.now();
@@ -46,7 +46,7 @@ function createFlowBridge(root, assetPath) {
         clearTimeout(active.timer);
         active.timer = setTimeout(()=>finish(Error('La extensión recibió la orden, pero no pudo enviarla a Flow.')),30000);
       }
-      return reply(200,{job,sync:syncEnabled});
+      return reply(200,{job,sync:syncEnabled,version});
     }
     if (req.url === '/sync-image') {
       const key = req.headers['x-flow-image'];

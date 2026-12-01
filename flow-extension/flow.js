@@ -152,7 +152,7 @@
         catch(error) { await relay({op:'error',id:result.job.id,error:describeError(error)}); }
       }
     } catch { /* Barzaj puede estar cerrado o la pestaña desconectada. */ }
-    finally { setTimeout(poll,1500); }
+    finally { if (chrome.runtime?.id) setTimeout(poll,1500); }
   }
   chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     if (sender.id !== chrome.runtime.id || message?.op !== 'check-connection') return;

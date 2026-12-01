@@ -4,6 +4,7 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {randomUUID} = require('node:crypto');
 const {createFlowBridge} = require('./flow-bridge');
+const {createUpdater} = require('./updater');
 
 let window;
 let sessionKey = '';
@@ -63,22 +64,18 @@ handle('flow-generate', prompt => flow.generate(prompt));
 handle('flow-cancel', () => flow.cancel());
 handle('flow-sync', enabled => flow.sync(enabled));
 handle('flow-sync-state', () => flow.syncState());
-app.on('before-quit',()=>flow?.stop());
-handle('check-update', async repo => {
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw Error('Escribe el repositorio como usuario/barzaj-tablero.');
-  const response = await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{signal:AbortSignal.timeout(15000)});
-  if(response.status === 404) throw Error('El repositorio debe ser público y tener una versión publicada.');
-  if(!response.ok) throw Error('GitHub respondió con código '+response.status+'.');
-  const release = await response.json();
-  const parse = tag => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(tag)?.slice(1).map(Number);
-  const installed = parse(app.getVersion()), available = parse(release.tag_name);
-  if(!available) throw Error('Usa una etiqueta como v0.2.0 para publicar versiones.');
-  const diff = available.findIndex((value,i)=>value!==installed[i]);
-  if(diff < 0 || available[diff] < installed[diff]) return 'Ya tienes la versión más reciente ('+app.getVersion()+').';
-  const result = await dialog.showMessageBox(window,{message:'Barzaj '+release.tag_name+' está disponible',detail:'Descarga y extrae la nueva versión desde GitHub. El tablero seguirá guardado en este equipo.',buttons:['Abrir descarga','Cerrar'],cancelId:1});
-  if(result.response===0) await shell.openExternal('https://github.com/'+repo+'/releases/tag/'+encodeURIComponent(release.tag_name));
-  return 'Disponible '+release.tag_name+'.';
+const updater = createUpdater(app,message=>{
+  if (window && !window.isDestroyed()) window.webContents.send('update-ready',message);
 });
+let quittingForUpdate=false;
+app.on('before-quit',event=>{
+  if (quittingForUpdate || !updater.hasUpdate()) {flow?.stop();return;}
+  event.preventDefault();
+  quittingForUpdate=true;
+  saveQueue.then(()=>updater.apply()).catch(error=>console.error('Actualización:',error.message))
+    .finally(()=>app.quit());
+});
+handle('check-update',()=>updater.check());
 handle('key', key => {sessionKey = String(key).trim();});
 async function ask(settings, messages, image) {
   const base = new URL(settings.endpoint);
@@ -123,11 +120,15 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance',()=>{if(window?.isMinimized()) window.restore();window?.focus();});
 app.whenReady().then(async () => {
   await fs.mkdir(path.join(root(),'archivos'),{recursive:true});
-  flow = createFlowBridge(root(),asset);
+  flow = createFlowBridge(root(),asset,app.getVersion());
   flow.start().catch(error=>console.error('Flow:',error.message));
   window = new BrowserWindow({width:1450,height:900,minWidth:900,minHeight:600,title:'Barzaj · El Octavo Nombre',backgroundColor:'#171419',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true}});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',e=>e.preventDefault());
-  window.loadFile(path.join(__dirname,'index.html'));
+  window.loadFile(path.join(__dirname,'index.html')).then(()=>fs.readFile(path.join(root(),'actualizacion-error.txt'),'utf8'))
+    .then(message=>window.webContents.send('update-ready',message.trim())).catch(()=>{});
+  const check=()=>updater.check().catch(error=>console.error('Actualización:',error.message));
+  setTimeout(check,15000).unref();
+  setInterval(check,4*60*60*1000).unref();
 });
 app.on('window-all-closed',()=>app.quit());

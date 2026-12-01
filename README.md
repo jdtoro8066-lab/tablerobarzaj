@@ -38,4 +38,6 @@ En el código fuente, usa `npm install` y `npm start` para ejecutar Electron en 
 
 Sube el contenido del ZIP de código a la raíz de un repositorio de GitHub, incluida la carpeta .github. Desde Actions puedes ejecutar **Barzaj Windows** manualmente para obtener un ZIP de prueba. Para distribuir una actualización, cambia la versión en package.json, confirma los cambios y publica un Release con la etiqueta correspondiente (por ejemplo v0.2.0). El flujo adjunta el ZIP de Windows a ese Release.
 
-Desde Barzaj, **Buscar actualizaciones** consulta los Releases de un repositorio público con el formato usuario/repositorio. Si hay una versión posterior, abre su página de descarga. Extrae la versión nueva en su propia carpeta y ábrela. La información del tablero se guarda por separado.
+La edición portátil para Windows busca y descarga nuevas versiones del repositorio oficial en segundo plano. Comprueba la integridad del ZIP y aplica la actualización al cerrar Barzaj. Abre el mismo `Barzaj.exe` para usar la nueva versión. El tablero se guarda fuera de la carpeta del programa. En la carpeta superior se conserva una copia de la instalación anterior para recuperación.
+
+Para incluir la extensión de Flow en las actualizaciones, cárgala una vez desde la carpeta `flow-extension` que está junto a `Barzaj.exe`. Una extensión cargada desde otro ZIP conserva sus propios archivos.
