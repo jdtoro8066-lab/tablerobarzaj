@@ -1,0 +1,54 @@
+name: Barzaj Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - '.github/workflows/windows.yml'
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Empaquetar Windows x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json | ConvertFrom-Json).devDependencies.electron
+          $asset = "electron-v${version}-win32-x64.zip"
+          $base = "https://github.com/electron/electron/releases/download/v${version}"
+          Invoke-WebRequest "$base/$asset" -OutFile electron.zip
+          Invoke-WebRequest "$base/SHASUMS256.txt" -OutFile shasums.txt
+          $line = Get-Content shasums.txt | Where-Object { $_.EndsWith(" *$asset") }
+          if (!$line -or (Get-FileHash electron.zip).Hash -ne ($line -split ' ')[0]) { throw 'Checksum inválido' }
+          Expand-Archive electron.zip -DestinationPath dist/Barzaj
+          Rename-Item dist/Barzaj/electron.exe Barzaj.exe
+          New-Item -ItemType Directory dist/Barzaj/resources/app | Out-Null
+          Copy-Item package.json,main.js,preload.js,index.html,style.css,board.js dist/Barzaj/resources/app/
+          Copy-Item README.md dist/Barzaj/
+          Compress-Archive dist/Barzaj Barzaj-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Barzaj-Windows-x64
+          path: Barzaj-Windows-x64.zip
+      - name: Adjuntar a la versión
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$env:RELEASE_TAG" Barzaj-Windows-x64.zip
+      - name: Publicar Barzaj para Windows
+        if: github.event_name != 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v" + (Get-Content package.json | ConvertFrom-Json).version
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          gh release create $tag Barzaj-Windows-x64.zip --target "$env:GITHUB_SHA" --title "Barzaj $tag para Windows" --notes "Versión portátil para Windows x64. Extrae todo el ZIP y abre Barzaj.exe."
