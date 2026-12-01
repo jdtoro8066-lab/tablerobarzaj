@@ -120,3 +120,6 @@ header .actions { flex-wrap:wrap;justify-content:flex-end; }
 #image-panel details { margin-top:14px; }
 #image-panel summary { cursor:pointer;color:var(--muted); }
 #image-toggle[aria-pressed="true"],#ai-toggle[aria-pressed="true"] { border-color:#89e8ff; }
+
+#ai-panel #include-board { display:inline; width:auto; margin:0 5px 0 0; accent-color:#89e8ff; }
+#ai-progress:empty { display:none; }

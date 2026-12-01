@@ -321,15 +321,26 @@ if(api) {
     try {await api.key($('key').value);await task();}
     finally {trigger.disabled=false;}
   }
+  $('include-board').onchange=()=>{messages=[];};
   $('send').onclick=run(()=>request('send',async()=>{
     const content=$('prompt').value.trim();
     if(!content||!state.settings.model) throw Error('Escribe un mensaje y el nombre del modelo.');
+    const include=$('include-board').checked;
+    const system={role:'system',content:include
+      ? instructions+' Estado del tablero: '+JSON.stringify(inventory())
+      : 'Responde en español. El estado del tablero solo está disponible al activar Incluir tablero.'};
     const message={role:'user',content};
     chat('Tú',content);
-    const reply=await api.ai(state.settings,[{role:'system',content:instructions+' Estado del tablero: '+JSON.stringify(inventory())},...messages,message],false);
-    messages=[...messages,message,{role:'assistant',content:reply}].slice(-12);
-    if(/^\s*(?:\{|\x60{3})/.test(reply)&&reply.includes('"actions"')) propose(reply);
-    else chat('IA',reply);
+    $('ai-progress').textContent=state.settings.provider==='local'?'Esperando a Ollama…':'Esperando al proveedor de IA…';
+    try {
+      const reply=await api.ai(state.settings,[system,...messages,message],false);
+      if(include===$('include-board').checked) messages=[...messages,message,{role:'assistant',content:reply}].slice(-12);
+      if(include&&/^\s*(?:\{|\x60{3})/.test(reply)&&reply.includes('"actions"')) propose(reply);
+      else chat('IA',reply);
+    } catch(error) {
+      chat('Error',error.message.replace(/^Error invoking remote method '[^']+': Error: /,''));
+      throw error;
+    } finally {$('ai-progress').textContent='';}
   }));
   $('apply').onclick=run(()=>changeBoard(plan));
   function imageChat(text) {

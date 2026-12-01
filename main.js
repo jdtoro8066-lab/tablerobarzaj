@@ -98,8 +98,22 @@ async function ask(settings, messages, image) {
   const body = image
     ? {model:settings.imageModel,prompt:messages[0].content,n:1}
     : {model:settings.model,messages};
-  const response = await fetch(route,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(120000)});
-  const data = await response.json().catch(()=>null);
+  const local=base.protocol==='http:' && loopback;
+  const signal=AbortSignal.timeout(local?300000:120000);
+  let response,data;
+  try {
+    response=await fetch(route,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal});
+    data=await response.json().catch(error=>{
+      if(signal.aborted) throw error;
+      return null;
+    });
+  } catch(error) {
+    if(signal.aborted) throw Error(local
+      ? 'Ollama tardó más de 5 minutos. Prueba un mensaje corto con «Incluir tablero» desactivado.'
+      : 'El proveedor de IA tardó más de 2 minutos en responder.');
+    if(local && error.cause?.code==='ECONNREFUSED') throw Error('No se pudo conectar a Ollama. Abre Ollama en Windows y comprueba el puerto.');
+    throw error;
+  }
   if(!response.ok) throw Error(data?.error?.message || 'El proveedor respondió con código '+response.status+'.');
   if(!image) {
     const reply = data?.choices?.[0]?.message?.content;

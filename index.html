@@ -16,6 +16,8 @@
 <label>URL base de la API<input id="endpoint" placeholder="http://localhost:11434/v1"></label>
 <label>Modelo de chat<input id="model" placeholder="Nombre del modelo"></label>
 <label>Clave API (solo esta sesión)<input type="password" id="key" autocomplete="off"></label>
+<label><input id="include-board" type="checkbox" checked> Incluir tablero en la consulta</label>
+<p id="ai-progress" role="status"></p>
 <div id="chat" aria-live="polite"></div><textarea id="prompt" rows="3" placeholder="Pide mover una capa o conversa con el modelo"></textarea>
 <div class="row"><button id="send" class="accent">Enviar</button><button id="apply" hidden>Aplicar cambios</button></div>
 <div class="row"><button id="copy">Copiar tablero</button><button id="paste">Pegar acciones</button></div></div>
