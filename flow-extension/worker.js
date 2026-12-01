@@ -14,8 +14,9 @@ async function relay(message,sender) {
     route = '/sync-image';
     headers['X-Flow-Image'] = message.key;
   } else if (message.op !== 'claim') {
-    if (!['submit','image','done','error'].includes(message.op) || !/^[a-f0-9-]{36}$/.test(message.id)) return {};
+    if (!['submit','desktop-click','image','done','error'].includes(message.op) || !/^[a-f0-9-]{36}$/.test(message.id)) return {};
     route = '/'+message.op+'/'+message.id;
+    if (message.op === 'desktop-click') headers['X-Flow-Project']=project;
     if (message.op === 'error') headers['X-Flow-Error'] = encodeURIComponent(message.error.slice(0,350));
   }
   if (message.op === 'image' || message.op === 'sync-image') {
@@ -25,7 +26,7 @@ async function relay(message,sender) {
     headers['Content-Type'] = message.type;
     if (body.byteLength>20*1024*1024) throw Error('La imagen de Flow supera 20 MiB.');
   }
-  const response = await fetch(bridge+route,{method:'POST',headers,body,signal:AbortSignal.timeout(8000)})
+  const response = await fetch(bridge+route,{method:'POST',headers,body,signal:AbortSignal.timeout(message.op === 'desktop-click' ? 15000 : 8000)})
     .catch(()=>{throw Error('No se pudo contactar con Barzaj. Abre Barzaj y vuelve a conectar.');});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Barzaj no aceptó la respuesta.');

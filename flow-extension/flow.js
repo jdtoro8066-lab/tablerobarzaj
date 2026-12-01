@@ -85,7 +85,10 @@
     const permit = await relay({op:'submit',id});
     if (!permit?.ok) throw Error('La orden de Barzaj ya no está activa.');
     const arrow = await readyToSend(true);
-    arrow.click();
+    if (permit.desktop) {
+      const response=await relay({op:'desktop-click',id});
+      if (!response?.ok) throw Error('Windows no confirmó el clic de Flow.');
+    } else arrow.click();
 
     const finishBy = Date.now()+4*60*1000+45000;
     let queued = false;

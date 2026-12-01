@@ -4,6 +4,7 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {randomUUID} = require('node:crypto');
 const {createFlowBridge} = require('./flow-bridge');
+const {createDesktopClick} = require('./flow-desktop');
 const {createUpdater} = require('./updater');
 
 let window;
@@ -120,7 +121,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance',()=>{if(window?.isMinimized()) window.restore();window?.focus();});
 app.whenReady().then(async () => {
   await fs.mkdir(path.join(root(),'archivos'),{recursive:true});
-  flow = createFlowBridge(root(),asset,app.getVersion());
+  flow = createFlowBridge(root(),asset,app.getVersion(),createDesktopClick());
   flow.start().catch(error=>console.error('Flow:',error.message));
   window = new BrowserWindow({width:1450,height:900,minWidth:900,minHeight:600,title:'Barzaj · El Octavo Nombre',backgroundColor:'#171419',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true}});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));

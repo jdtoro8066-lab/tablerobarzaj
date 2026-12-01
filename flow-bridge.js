@@ -7,7 +7,7 @@ const port = 48173;
 const imageLimit = 20 * 1024 * 1024;
 const types = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/avif':'avif'};
 
-function createFlowBridge(root, assetPath, version) {
+function createFlowBridge(root, assetPath, version, desktopClick) {
   let token, server, active, lastPoll = 0;
   let syncEnabled = false;
   const synced = [];
@@ -19,6 +19,7 @@ function createFlowBridge(root, assetPath, version) {
     const job = active;
     active = undefined;
     clearTimeout(job.timer);
+    job.clickAbort?.abort();
     if (error) job.reject(error);
     else job.resolve(files);
   }
@@ -66,7 +67,7 @@ function createFlowBridge(root, assetPath, version) {
       if (syncKeys.size > 2000) syncKeys.delete(syncKeys.values().next().value);
       return reply(200,{ok:true});
     }
-    const match = /^\/(submit|image|done|error)\/([a-f0-9-]{36})$/.exec(req.url);
+    const match = /^\/(submit|desktop-click|image|done|error)\/([a-f0-9-]{36})$/.exec(req.url);
     if (!match || !active?.claimed || match[2] !== active.id) return reply(409,{error:'La solicitud ya no está activa.'});
     const job = active;
     if (match[1] === 'submit') {
@@ -74,6 +75,15 @@ function createFlowBridge(root, assetPath, version) {
       job.submitted = true;
       clearTimeout(job.timer);
       job.timer = setTimeout(()=>finish(job.files.length ? null : Error('Flow no devolvió la imagen. Revisa el estado en el proyecto.'),job.files),5*60*1000);
+      return reply(200,{ok:true,desktop:Boolean(desktopClick)});
+    }
+    if (match[1] === 'desktop-click') {
+      const project=req.headers['x-flow-project'];
+      if (!desktopClick || !job.submitted || job.clickAbort || !/^[a-f0-9-]{36}$/i.test(project || '')) {
+        return reply(409,{error:'El clic de Windows no está disponible para esta orden.'});
+      }
+      job.clickAbort=new AbortController();
+      await desktopClick(project,job.clickAbort.signal);
       return reply(200,{ok:true});
     }
     if (match[1] === 'done') {
