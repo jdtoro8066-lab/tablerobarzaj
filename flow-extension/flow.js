@@ -67,23 +67,24 @@
       editor[0].focus();
       document.execCommand('insertText',false,submitted);
     }
-    async function readyToSend() {
+    async function readyToSend(requireFocus=false) {
       const deadline = Date.now()+4500;
       do {
         if (location.href !== initialUrl) throw Error('El proyecto de Flow cambió antes de enviar.');
         const currentEditors = editors();
         const arrow = findButton(sendLabels);
-        if (currentEditors.length === 1 && normalize(currentEditors[0].innerText) === submitted &&
+        if ((!requireFocus || document.hasFocus()) && currentEditors.length === 1 && normalize(currentEditors[0].innerText) === submitted &&
             arrow?.isConnected && !arrow.disabled && arrow.getAttribute('aria-disabled') !== 'true' &&
             !groups().some(isPending)) return arrow;
         await pause(100);
       } while (Date.now() < deadline);
+      if (requireFocus && !document.hasFocus()) throw Error('La ventana de Flow no recibió el foco para enviar la instrucción.');
       throw Error('Flow dejó la instrucción como borrador. La flecha no quedó lista para enviarla.');
     }
     await readyToSend();
     const permit = await relay({op:'submit',id});
     if (!permit?.ok) throw Error('La orden de Barzaj ya no está activa.');
-    const arrow = await readyToSend();
+    const arrow = await readyToSend(true);
     arrow.click();
 
     const finishBy = Date.now()+4*60*1000+45000;
@@ -96,7 +97,7 @@
       queued ||= groups().some(group=>!previousGroups.has(group) && group.getAttribute('aria-label') === submitted) ||
         editors().some(element=>!normalize(element.innerText));
       if (!queued && Date.now() > receiptDeadline) {
-        throw Error('Flow no confirmó el envío de la instrucción. Revisa si hay un aviso en el navegador.');
+        throw Error('La flecha se pulsó con Flow en primer plano, pero Flow no confirmó el envío. La instrucción sigue disponible para revisar.');
       }
       if (!queued) continue;
       for (const url of new Set(images())) {

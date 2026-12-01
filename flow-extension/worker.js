@@ -29,6 +29,14 @@ async function relay(message,sender) {
     .catch(()=>{throw Error('No se pudo contactar con Barzaj. Abre Barzaj y vuelve a conectar.');});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Barzaj no aceptó la respuesta.');
+  if (message.op === 'submit' && result.ok) {
+    try {
+      const tab=await chrome.tabs.update(tabId,{active:true});
+      await chrome.windows.update(tab.windowId,{focused:true});
+    } catch {
+      throw Error('Edge o Chrome no pudo poner el proyecto de Flow en primer plano.');
+    }
+  }
   if (message.op === 'claim' && !result.job && result.version && result.version !== chrome.runtime.getManifest().version) {
     await refreshBundledExtension(result.version);
   }
