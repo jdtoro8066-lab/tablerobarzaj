@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {randomUUID} = require('node:crypto');
+const {createFlowBridge} = require('./flow-bridge');
 
 let window;
 let sessionKey = '';
@@ -55,7 +56,11 @@ handle('download', async (id,name) => {
   if (filePath) { await fs.copyFile(asset(id),filePath); return true; }
   return false;
 });
-handle('flow', () => shell.openExternal('https://labs.google/fx/tools/flow'));
+let flow;
+handle('flow', () => shell.openExternal('https://flow.google.com/'));
+handle('flow-copy-code', () => clipboard.writeText(flow.pairingCode()));
+handle('flow-generate', prompt => flow.generate(prompt));
+app.on('before-quit',()=>flow?.stop());
 handle('check-update', async repo => {
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw Error('Escribe el repositorio como usuario/barzaj-tablero.');
   const response = await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{signal:AbortSignal.timeout(15000)});
@@ -115,6 +120,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance',()=>{if(window?.isMinimized()) window.restore();window?.focus();});
 app.whenReady().then(async () => {
   await fs.mkdir(path.join(root(),'archivos'),{recursive:true});
+  flow = createFlowBridge(root(),asset);
+  flow.start().catch(error=>console.error('Flow:',error.message));
   window = new BrowserWindow({width:1450,height:900,minWidth:900,minHeight:600,title:'Barzaj · El Octavo Nombre',backgroundColor:'#171419',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true}});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('will-navigate',e=>e.preventDefault());

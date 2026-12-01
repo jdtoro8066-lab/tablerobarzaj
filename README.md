@@ -20,8 +20,17 @@ Abre **IA**, elige un proveedor y configura la URL base, el modelo y, si corresp
 - **Enviar** comparte la instrucción y el estado textual del tablero con el proveedor. Las acciones sugeridas pasan por **Aplicar cambios**.
 - **Analizar referencia** comparte la vista previa seleccionada con el modelo visual y escribe una instrucción de generación con la paleta, el estilo y los rasgos visibles.
 - **Generar imagen** usa un endpoint compatible con images/generations que devuelva b64_json. Usa el texto del cuadro, incluidos los detalles del análisis cuando corresponda. El resultado puede variar entre modelos.
-- **Google Flow** abre el servicio externo. Descarga allí tu resultado y usa **Importar archivo** para incorporarlo.
+- **Generar con Flow** usa la extensión incluida y añade las imágenes al tablero.
 - Puedes llevar una copia textual del tablero a ChatGPT con **Copiar tablero**, y pegar de vuelta un plan JSON con **Pegar acciones**.
+
+## Conectar Google Flow
+
+1. Abre `chrome://extensions` en Chrome o `edge://extensions` en Edge. Activa **Modo de desarrollador**, elige **Cargar descomprimida** y selecciona la carpeta `flow-extension` que viene junto a `Barzaj.exe`.
+2. En ese navegador, inicia sesión en Google Flow y abre la página principal de un proyecto. Selecciona el modo **Imagen** con un modelo Nano Banana y deja vacío el cuadro de instrucciones. Usa el navegador en una ventana abierta durante la generación.
+3. En Barzaj, abre **IA → Copiar código de Flow**. En la pestaña del proyecto, abre la extensión, pega el código y pulsa **Conectar este proyecto**.
+4. Escribe una instrucción en el panel **IA** de Barzaj y pulsa **Generar con Flow**. Espera a que las imágenes aparezcan como capas. Si cierras y vuelves a abrir la pestaña del proyecto, vuelve a conectarla con la extensión.
+
+El código de conexión es local y no es la contraseña de Google. La extensión usa la sesión que ya tengas abierta en el navegador. Se aplica la configuración de imágenes del proyecto y los límites de tu cuenta. Barzaj incorpora la imagen que se muestra en la tarjeta de Flow. Si Flow cambia su interfaz o solicita una verificación, abre el proyecto para revisar el aviso.
 
 ## Código y versiones
 

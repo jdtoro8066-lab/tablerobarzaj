@@ -322,6 +322,20 @@ if(api) {
     addFiles([await api.ai(state.settings,[{role:'user',content}],true)]);
   }));
   $('flow').onclick=run(()=>api.flow());
+  $('flow-code').onclick=run(async()=>{
+    await api['flow-copy-code']();
+    status('Código copiado. Pégalo en la extensión de Barzaj para Flow.');
+  });
+  $('flow-generate').onclick=run(async()=>{
+    const prompt=$('prompt').value.trim();
+    if(!prompt) throw Error('Escribe la instrucción para Google Flow.');
+    const button=$('flow-generate');
+    button.disabled=true;
+    try {
+      status('Esperando las imágenes de Google Flow…');
+      addFiles(await api['flow-generate'](prompt));
+    } finally {button.disabled=false;}
+  });
   $('copy').onclick=run(async()=>{
     await api['copy-text'](instructions+'\nEstado del tablero:\n'+JSON.stringify(inventory(),null,2));
     status('Copia lista para pegar en ChatGPT u otro chat.');
