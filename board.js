@@ -1,0 +1,345 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const api = window.desktop;
+const workspace = $('workspace');
+const world = $('world');
+const defaults = {provider:'local',endpoint:'http://localhost:11434/v1',model:'',imageModel:'',repo:''};
+const viewport = {x:0,y:0,zoom:1};
+const cache = new Map();
+let state = {items:[],settings:{...defaults}};
+let selected, drag, aiOpen = false, plan;
+let messages = [];
+let undo = [];
+
+function status(message) { $('status').textContent = message; }
+function report(error) { status(error.message.replace(/^Error invoking remote method '[^']+': Error: /,'')); }
+function run(action) { return (...args) => Promise.resolve().then(()=>action(...args)).catch(report); }
+function save() {
+  api.save(state).then(()=>status('Guardado en este PC')).catch(report);
+}
+function remember() {
+  undo.push(JSON.stringify(state.items));
+  if(undo.length>40) undo.shift();
+}
+function commit(change) { remember(); change(); render(); save(); }
+function button(label, action, title=label) {
+  const node = document.createElement('button');
+  node.textContent=label;
+  node.title=title;
+  node.setAttribute('aria-label',title);
+  node.onclick=run(action);
+  return node;
+}
+function node(tag, text, className='') {
+  const element=document.createElement(tag);
+  element.textContent=text;
+  element.className=className;
+  return element;
+}
+function camera() {
+  world.style.transform='translate('+viewport.x+'px,'+viewport.y+'px) scale('+viewport.zoom+')';
+  $('reset').textContent=Math.round(100*viewport.zoom)+' %';
+}
+function zoom(factor,x=workspace.clientWidth/2,y=workspace.clientHeight/2) {
+  const next=Math.max(.08,Math.min(4,viewport.zoom*factor));
+  viewport.x=x-(x-viewport.x)*next/viewport.zoom;
+  viewport.y=y-(y-viewport.y)*next/viewport.zoom;
+  viewport.zoom=next;
+  camera();
+}
+function center(item) {
+  viewport.x=workspace.clientWidth/2-(item.x+item.w/2)*viewport.zoom;
+  viewport.y=workspace.clientHeight/2-(item.y+item.h/2)*viewport.zoom;
+  camera();
+}
+function select(item) { selected=item?.id; render(); }
+function applyGeometry(element,item) {
+  Object.assign(element.style,{left:item.x+'px',top:item.y+'px',width:item.w+'px',height:item.h+'px'});
+}
+function render() {
+  const scroll=$('layers').parentElement.scrollTop;
+  world.replaceChildren();
+  $('layers').replaceChildren();
+  $('sections').replaceChildren();
+  $('empty').hidden=state.items.some(item=>!item.hidden);
+  state.items.forEach(item=>{
+    if(item.kind==='section') $('sections').append(button(item.name,()=>{select(item);center(item);}));
+    if(item.hidden) return;
+    const element=node('article','', ['item',item.kind,item.locked?'locked':'',item.id===selected?'selected':''].join(' '));
+    element.dataset.id=item.id;
+    applyGeometry(element,item);
+    element.append(node('strong',item.name));
+    if(item.kind==='note') element.append(node('p',item.body || ''));
+    if(item.kind==='file') {
+      if(item.preview) {
+        const image=document.createElement('img');
+        image.alt=item.name;
+        if(!cache.has(item.preview)) cache.set(item.preview,api['asset-url'](item.preview));
+        cache.get(item.preview).then(url=>{image.src=url;}).catch(report);
+        image.onerror=()=>image.replaceWith(node('div','Vista previa no disponible','filetype'));
+        element.append(image);
+      } else element.append(node('div',item.original.split('.').pop().toUpperCase(),'filetype'));
+    }
+    if(!item.locked) element.append(node('div','','resize'));
+    world.append(element);
+  });
+  [...state.items].reverse().forEach(item=>{
+    const layer=node('div','','layer');
+    const pick=button(item.name,()=>{select(item);center(item);});
+    pick.className='pick'+(item.id===selected?' active':'');
+    layer.append(pick,button(item.hidden?'○':'◉',()=>commit(()=>{item.hidden=!item.hidden;}),item.hidden?'Mostrar':'Ocultar'),
+      button(item.locked?'🔒':'◇',()=>commit(()=>{item.locked=!item.locked;}),item.locked?'Desbloquear':'Bloquear'));
+    $('layers').append(layer);
+  });
+  $('layers').parentElement.scrollTop=scroll;
+  inspector();
+}
+function inspector() {
+  const item=state.items.find(item=>item.id===selected);
+  $('right').hidden=!item&&!aiOpen;
+  $('panel-title').textContent=item?'Propiedades':'IA';
+  $('ai-panel').hidden=!aiOpen;
+  const panel=$('inspector');
+  panel.replaceChildren();
+  if(!item) return;
+  function field(label,tag,value,update) {
+    const wrapper=node('label',label);
+    const input=document.createElement(tag);
+    input.value=value;
+    input.disabled=item.locked;
+    input.onchange=()=>{const next=input.value;commit(()=>update(next));};
+    wrapper.append(input);
+    panel.append(wrapper);
+  }
+  field('Nombre','input',item.name,value=>{item.name=value.trim()||item.name;});
+  if(item.kind==='note') field('Texto','textarea',item.body,value=>{item.body=value;});
+  const row=node('div','','row');
+  function reorder(step) {
+    const old=state.items.indexOf(item);
+    const next=old+step;
+    if(next<0||next>=state.items.length) return;
+    commit(()=>{state.items.splice(old,1);state.items.splice(next,0,item);});
+  }
+  row.append(button('↑',()=>reorder(1),'Subir capa'),button('↓',()=>reorder(-1),'Bajar capa'));
+  const remove=button('Eliminar',()=>commit(()=>{state.items=state.items.filter(layer=>layer!==item);selected=null;}));
+  remove.disabled=item.locked;
+  row.append(remove);
+  if(item.kind==='file') {
+    row.append(button('Descargar original',async()=>{if(await api.download(item.asset,item.original)) status('Original guardado.');}));
+    const attach=button('Adjuntar vista previa',async()=>{
+      const {files,errors}=await api.import(true);
+      if(errors.length) status(errors.join(' · '));
+      if(files.length) commit(()=>{item.preview=files[0].id;});
+    });
+    attach.disabled=item.locked;
+    row.append(attach);
+  }
+  panel.append(row);
+}
+function make(kind,index=0) {
+  return {id:crypto.randomUUID(),kind,name:kind==='section'?'Nueva sección':'Nueva nota',body:'',
+    x:(workspace.clientWidth*.25-viewport.x)/viewport.zoom+index*26,
+    y:(workspace.clientHeight*.22-viewport.y)/viewport.zoom+index*26,
+    w:kind==='section'?560:260,h:kind==='section'?360:175,hidden:false,locked:false};
+}
+function addFiles(files) {
+  if(!files.length) return;
+  commit(()=>files.forEach((file,index)=>{
+    const item={...make('file',index),name:file.name,asset:file.id,original:file.name,preview:file.preview,w:300,h:230};
+    state.items.push(item);selected=item.id;
+  }));
+}
+if(api) {
+  $('section').onclick=()=>commit(()=>{const item=make('section');state.items.unshift(item);selected=item.id;});
+  $('note').onclick=()=>commit(()=>{const item=make('note');state.items.push(item);selected=item.id;});
+  $('import').onclick=run(async()=>{
+    const {files,errors}=await api.import(false);
+    addFiles(files);
+    if(errors.length) status(errors.join(' · '));
+  });
+  $('ai-toggle').onclick=()=>{aiOpen=!aiOpen;inspector();};
+  $('minus').onclick=()=>zoom(1/1.2);
+  $('plus').onclick=()=>zoom(1.2);
+  $('reset').onclick=()=>{Object.assign(viewport,{x:0,y:0,zoom:1});camera();};
+  workspace.addEventListener('wheel',e=>{
+    if(e.target.closest('footer')) return;
+    e.preventDefault(); const rect=workspace.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY*.0015),e.clientX-rect.left,e.clientY-rect.top);
+  },{passive:false});
+  workspace.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('footer')) return;
+    const element=e.target.closest('.item');
+    const item=state.items.find(item=>item.id===element?.dataset.id);
+    const resize=e.target.classList.contains('resize');
+    select(item);
+    if(item?.locked) return;
+    const fresh=[...world.children].find(el=>el.dataset.id===item?.id);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,item,fresh,resize,start:item?{...item}:{...viewport},before:item?JSON.stringify(state.items):null};
+    workspace.setPointerCapture(e.pointerId);
+    workspace.classList.add('dragging');
+  });
+  workspace.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id) return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(!drag.item) {viewport.x=drag.start.x+dx;viewport.y=drag.start.y+dy;camera();return;}
+    if(drag.resize) {
+      drag.item.w=Math.max(125,drag.start.w+dx/viewport.zoom);
+      drag.item.h=Math.max(80,drag.start.h+dy/viewport.zoom);
+    } else {
+      drag.item.x=drag.start.x+dx/viewport.zoom;
+      drag.item.y=drag.start.y+dy/viewport.zoom;
+    }
+    applyGeometry(drag.fresh,drag.item);
+  });
+  function finishDrag() {
+    if(drag?.item && drag.before!==JSON.stringify(state.items)) {
+      undo.push(drag.before);
+      if(undo.length>40) undo.shift();
+      save();
+    }
+    drag=null;
+    workspace.classList.remove('dragging');
+  }
+  workspace.addEventListener('pointerup',finishDrag);
+  workspace.addEventListener('pointercancel',finishDrag);
+  document.addEventListener('keydown',e=>{
+    if(!((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z')||e.target.matches('input,textarea')||!undo.length) return;
+    e.preventDefault();state.items=JSON.parse(undo.pop());render();save();
+  });
+  $('update').onclick=()=>{
+    $('repo').value=state.settings.repo;
+    $('repository').returnValue='';
+    $('repository').showModal();
+  };
+  $('repository').onclose=run(async()=>{
+    if($('repository').returnValue!=='check') return;
+    state.settings.repo=$('repo').value.trim();save();
+    status('Consultando versiones…');
+    status(await api['check-update'](state.settings.repo));
+  });
+}
+const settingsFields=['provider','endpoint','model','imageModel'];
+const providerUrls={local:defaults.endpoint,openai:'https://api.openai.com/v1',gemini:'https://generativelanguage.googleapis.com/v1beta/openai'};
+const instructions='Responde en español. Para editar el tablero responde únicamente un JSON con {"actions":[...]} y sin bloques Markdown. Una acción tiene op y, excepto note/section, id existente. Operaciones: move con x,y absolutos; resize con w,h; rename con name; edit con body para notas; visibility con hidden booleano; lock con locked booleano; order con index; note o section con name, body, x,y opcionales; remove. Respeta capas bloqueadas. Si piden conversar, responde normalmente.';
+function inventory() {
+  return state.items.map(({id,kind,name,body,x,y,w,h,locked,hidden},index)=>({id,kind,name,body,x,y,w,h,locked,hidden,index}));
+}
+function chat(label,message) {
+  $('chat').append(node('p',label+' · '+message));
+  $('chat').scrollTop=$('chat').scrollHeight;
+}
+function propose(raw) {
+  const actions=JSON.parse(raw.trim().replace(/^\x60{3}(json)?\s*/i,'').replace(/\s*\x60{3}$/,'')).actions;
+  if(!Array.isArray(actions)||!actions.length||actions.length>100) throw Error('Se esperaba un JSON con una lista de acciones.');
+  plan=actions;
+  $('apply').hidden=false;
+  chat('Propuesta',actions.map(action=>action.op+' · '+(action.name||state.items.find(item=>item.id===action.id)?.name||'')).join('\n'));
+}
+function changeBoard(actions) {
+  const items=structuredClone(state.items);
+  const number=(value,min,max)=>{
+    if(!Number.isFinite(value)||value<min||value>max) throw Error('Valor numérico fuera de rango.');
+    return value;
+  };
+  const string=value=>{
+    if(typeof value!=='string'||value.length>10000) throw Error('Texto inválido.');
+    return value;
+  };
+  const flag=value=>{
+    if(typeof value!=='boolean') throw Error('Se esperaba verdadero o falso.');
+    return value;
+  };
+  for(const action of actions) {
+    const item=items.find(item=>item.id===action.id);
+    if(action.op==='note'||action.op==='section') {
+      const created=make(action.op);
+      if(action.name!==undefined) created.name=string(action.name);
+      if(action.body!==undefined&&action.op==='note') created.body=string(action.body);
+      if(action.x!==undefined) created.x=number(action.x,-1e7,1e7);
+      if(action.y!==undefined) created.y=number(action.y,-1e7,1e7);
+      if(action.op==='section') items.unshift(created); else items.push(created);
+      continue;
+    }
+    if(!item) throw Error('Una capa indicada ya no existe.');
+    if(item.locked&&!['lock','visibility'].includes(action.op)) throw Error('La capa '+item.name+' está bloqueada.');
+    switch(action.op) {
+      case 'move': item.x=number(action.x,-1e7,1e7);item.y=number(action.y,-1e7,1e7);break;
+      case 'resize': item.w=number(action.w,125,20000);item.h=number(action.h,80,20000);break;
+      case 'rename': item.name=string(action.name);break;
+      case 'edit':
+        if(item.kind!=='note') throw Error('Solo las notas se pueden editar como texto.');
+        item.body=string(action.body);break;
+      case 'visibility': item.hidden=flag(action.hidden);break;
+      case 'lock': item.locked=flag(action.locked);break;
+      case 'order': {
+        const index=Math.trunc(number(action.index,0,items.length-1));
+        items.splice(items.indexOf(item),1);
+        items.splice(index,0,item);break;
+      }
+      case 'remove': items.splice(items.indexOf(item),1);break;
+      default: throw Error('Acción desconocida.');
+    }
+  }
+  commit(()=>{state.items=items;});
+  plan=null;
+  $('apply').hidden=true;
+}
+if(api) {
+  for(const field of settingsFields) {
+    $(field).onchange=()=>{
+      state.settings[field]=$(field).value.trim();
+      if(field==='provider'||field==='endpoint') {
+        $('key').value='';
+        messages=[];
+      }
+      if(field==='provider'&&providerUrls[$(field).value]) {
+        $('endpoint').value=state.settings.endpoint=providerUrls[$(field).value];
+      }
+      save();
+    };
+  }
+  async function request(buttonId,task) {
+    const trigger=$(buttonId);
+    trigger.disabled=true;
+    try {await api.key($('key').value);await task();}
+    finally {trigger.disabled=false;}
+  }
+  $('send').onclick=run(()=>request('send',async()=>{
+    const content=$('prompt').value.trim();
+    if(!content||!state.settings.model) throw Error('Escribe un mensaje y el nombre del modelo.');
+    const message={role:'user',content};
+    chat('Tú',content);
+    const reply=await api.ai(state.settings,[{role:'system',content:instructions+' Estado del tablero: '+JSON.stringify(inventory())},...messages,message],false);
+    messages=[...messages,message,{role:'assistant',content:reply}].slice(-12);
+    if(/^\s*(?:\{|\x60{3})/.test(reply)&&reply.includes('"actions"')) propose(reply);
+    else chat('IA',reply);
+  }));
+  $('apply').onclick=run(()=>changeBoard(plan));
+  $('generate').onclick=run(()=>request('generate',async()=>{
+    const content=$('prompt').value.trim();
+    if(!content||!state.settings.imageModel) throw Error('Escribe la descripción y el modelo de imágenes.');
+    status('Generando imagen…');
+    addFiles([await api.ai(state.settings,[{role:'user',content}],true)]);
+  }));
+  $('flow').onclick=run(()=>api.flow());
+  $('copy').onclick=run(async()=>{
+    await api['copy-text'](instructions+'\nEstado del tablero:\n'+JSON.stringify(inventory(),null,2));
+    status('Copia lista para pegar en ChatGPT u otro chat.');
+  });
+  $('paste').onclick=run(async()=>propose(await api['read-text']()));
+  $('reference').onclick=run(()=>request('reference',async()=>{
+    const item=state.items.find(item=>item.id===selected);
+    if(!item?.preview||!state.settings.model) throw Error('Selecciona una capa con vista previa y configura un modelo de visión.');
+    if(!window.confirm('La vista previa de esta capa se enviará al proveedor configurado. ¿Continuar?')) return;
+    status('Analizando referencia…');
+    const reply=await api['reference'](state.settings,item.preview,$('prompt').value.trim());
+    $('prompt').value=reply;
+    chat('Referencia',reply);
+    status('Instrucción visual preparada.');
+  }));
+  api.load().then(saved=>{
+    if(saved) state={items:saved.items,settings:{...defaults,...saved.settings}};
+    for(const field of settingsFields) $(field).value=state.settings[field];
+    render();
+  }).catch(report);
+}

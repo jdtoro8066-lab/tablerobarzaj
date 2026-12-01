@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' file:; script-src 'self'">
+<title>Barzaj · El Octavo Nombre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="brand"><i>✦</i><div><strong>Barzaj</strong><small>El Octavo Nombre</small></div></div><div class="actions"><button id="section">＋ Sección</button><button id="note">＋ Nota</button><button id="import" class="accent">↑ Importar archivo</button><button id="ai-toggle">✦ IA</button><button id="update">Buscar actualizaciones</button></div></header>
+<main>
+<aside><h2>Secciones</h2><div id="sections"></div><h2>Capas</h2><div id="layers"></div></aside>
+<div id="workspace" tabindex="0"><div id="world"></div><div id="empty"><span>✦</span><h1>Barzaj</h1><p>Crea una sección, escribe una nota o importa un archivo.</p></div><footer><button id="minus" aria-label="Alejar">−</button><button id="reset" title="Restablecer vista">100 %</button><button id="plus" aria-label="Acercar">＋</button><small>Arrastra el fondo para moverte · Rueda para zoom</small></footer></div>
+<aside id="right" hidden><h2 id="panel-title">IA</h2><div id="inspector"></div>
+<div id="ai-panel"><label>Proveedor<select id="provider"><option value="local">Local</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="custom">Otra API compatible</option></select></label>
+<label>URL base de la API<input id="endpoint" placeholder="http://localhost:11434/v1"></label>
+<label>Modelo de chat<input id="model" placeholder="Nombre del modelo"></label>
+<label>Clave API (solo esta sesión)<input type="password" id="key" autocomplete="off"></label>
+<div id="chat" aria-live="polite"></div><textarea id="prompt" rows="3" placeholder="Pide mover una capa o conversa con el modelo"></textarea>
+<div class="row"><button id="send" class="accent">Enviar</button><button id="apply" hidden>Aplicar cambios</button></div>
+<label>Modelo de imágenes<input id="imageModel" placeholder="Modelo compatible con b64_json"></label>
+<div class="row"><button id="reference" title="Envía la vista previa seleccionada al proveedor configurado">Analizar referencia</button><button id="generate">Generar imagen</button><button id="flow">Google Flow ↗</button></div>
+<div class="row"><button id="copy">Copiar tablero</button><button id="paste">Pegar acciones</button></div></div></aside>
+</main>
+<div id="status" role="status">Tablero local</div>
+<dialog id="repository"><form method="dialog"><h2>Repositorio de actualizaciones</h2><label>Usuario/repositorio<input id="repo" placeholder="usuario/barzaj-tablero" pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+" required></label><div class="row"><button value="cancel" formnovalidate>Cancelar</button><button value="check" class="accent">Guardar y buscar</button></div></form></dialog>
+<script src="board.js"></script>
+</body>
+</html>
