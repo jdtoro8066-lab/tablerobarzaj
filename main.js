@@ -60,6 +60,9 @@ let flow;
 handle('flow', () => shell.openExternal('https://flow.google.com/'));
 handle('flow-copy-code', () => clipboard.writeText(flow.pairingCode()));
 handle('flow-generate', prompt => flow.generate(prompt));
+handle('flow-cancel', () => flow.cancel());
+handle('flow-sync', enabled => flow.sync(enabled));
+handle('flow-sync-state', () => flow.syncState());
 app.on('before-quit',()=>flow?.stop());
 handle('check-update', async repo => {
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw Error('Escribe el repositorio como usuario/barzaj-tablero.');

@@ -16,7 +16,7 @@
   function describeError(error) {
     return error instanceof Error ? error.message : String(error);
   }
-  async function upload(id,url) {
+  async function upload(message,url) {
     const response = await fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(20000)});
     if (!response.ok) throw Error('La imagen de Flow no se pudo recuperar.');
     const blob = await response.blob();
@@ -28,7 +28,7 @@
       reader.onerror = ()=>reject(Error('La imagen de Flow no se pudo leer.'));
       reader.readAsDataURL(blob);
     });
-    await relay({op:'image',id,data:encoded,type:blob.type});
+    await relay({...message,data:encoded,type:blob.type});
   }
   async function generate({id,prompt}) {
     const initialUrl = location.href;
@@ -63,19 +63,29 @@
     await pause(200);
     if (location.href !== initialUrl || send.disabled || send.getAttribute('aria-disabled') === 'true' ||
         editor[0].innerText.trim() !== submitted) throw Error('Flow no aceptó la instrucción. Revisa el proyecto antes de reintentar.');
+    const permit = await relay({op:'submit',id});
+    if (!permit?.ok || location.href !== initialUrl || send.disabled || !send.isConnected) {
+      throw Error('La orden de Barzaj ya no está activa o cambió el editor de Flow.');
+    }
     send.click();
 
-    const finishBy = Date.now()+5*60*1000;
+    const finishBy = Date.now()+4*60*1000+45000;
     let queued = false;
+    const receiptDeadline = Date.now()+16000;
     const delivered = new Set();
     while (Date.now() < finishBy && delivered.size < count) {
       await pause(700);
       if (location.href !== initialUrl) throw Error('El proyecto cambió mientras Flow generaba.');
-      queued ||= groups().some(group=>group.getAttribute('aria-label') === submitted);
+      queued ||= groups().some(group=>group.getAttribute('aria-label') === submitted) ||
+        (editor[0].isConnected && !editor[0].innerText.trim());
+      if (!queued && Date.now() > receiptDeadline) {
+        throw Error('Flow no confirmó el envío de la instrucción. Revisa si hay un aviso en el navegador.');
+      }
       if (!queued) continue;
       for (const url of new Set(images())) {
         if (baseline.has(url) || delivered.has(url)) continue;
-        await upload(id,url);
+        await upload({op:'image',id},url);
+        seen.add(url);
         delivered.add(url);
         if (delivered.size >= count) break;
       }
@@ -83,11 +93,44 @@
     if (!delivered.size) throw Error('Flow no devolvió imágenes. Revisa si el proyecto muestra un aviso.');
     await relay({op:'done',id});
   }
+  const seen = new Set();
+  const pending = new Map();
+  let syncPage = '';
+  let monitored = false;
+  function isPending(group) {
+    return /^\s*\d{1,3}%\s*$/m.test(group.innerText || '');
+  }
+  async function syncImages(enabled) {
+    if (!enabled) { monitored=false;return; }
+    if (!monitored || syncPage!==location.pathname) {
+      seen.clear();
+      pending.clear();
+      images().forEach(url=>seen.add(url));
+      syncPage=location.pathname;
+      monitored=true;
+    }
+    const cards=groups();
+    cards.forEach((group,index)=>{if(isPending(group)&&!pending.has(group)) pending.set(group,index);});
+    for (const [original,index] of pending) {
+      const group=original.isConnected?original:cards[index];
+      if (!group) {pending.delete(original);continue;}
+      const urls=[...group.querySelectorAll('img[src]')].map(data).filter(Boolean);
+      for (const url of urls) {
+        if (seen.has(url)) continue;
+        const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(url));
+        const key=[...new Uint8Array(hash)].map(value=>value.toString(16).padStart(2,'0')).join('');
+        await upload({op:'sync-image',key},url);
+        seen.add(url);
+      }
+      if (urls.length && !isPending(group)) pending.delete(original);
+    }
+  }
   async function poll() {
     try {
       if (!/^\/project\/[a-f0-9-]{36}\/?$/i.test(location.pathname)) return;
       const result = await relay({op:'claim'});
-      if (result?.job) {
+      if (!result?.job) { await syncImages(result?.sync===true); }
+      else {
         try { await generate(result.job); }
         catch(error) { await relay({op:'error',id:result.job.id,error:describeError(error)}); }
       }

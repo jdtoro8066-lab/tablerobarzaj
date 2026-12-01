@@ -9,6 +9,9 @@ const types = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/a
 
 function createFlowBridge(root, assetPath) {
   let token, server, active, lastPoll = 0;
+  let syncEnabled = false;
+  const synced = [];
+  const syncKeys = new Set();
   let availability = 'Iniciando conexión local…';
 
   function finish(error, files) {
@@ -38,12 +41,41 @@ function createFlowBridge(root, assetPath) {
     if (req.url === '/claim') {
       lastPoll = Date.now();
       const job = active && !active.claimed ? {id:active.id,prompt:active.prompt} : null;
-      if (job) active.claimed = true;
-      return reply(200,{job});
+      if (job) {
+        active.claimed = true;
+        clearTimeout(active.timer);
+        active.timer = setTimeout(()=>finish(Error('La extensión recibió la orden, pero no pudo enviarla a Flow.')),30000);
+      }
+      return reply(200,{job,sync:syncEnabled});
     }
-    const match = /^\/(image|done|error)\/([a-f0-9-]{36})$/.exec(req.url);
+    if (req.url === '/sync-image') {
+      const key = req.headers['x-flow-image'];
+      const ext = types[req.headers['content-type']];
+      if (!syncEnabled) return reply(409,{error:'La importación automática está desactivada.'});
+      if (!ext || !/^[a-f0-9]{64}$/.test(key || '')) return reply(415,{error:'Imagen inválida.'});
+      if (syncKeys.has(key)) return reply(200,{ok:true});
+      if (synced.length >= 40) return reply(429,{error:'Barzaj todavía está incorporando las imágenes anteriores.'});
+      syncKeys.add(key);
+      try {
+        const file = await receiveImage(req,ext,'Google Flow');
+        synced.push(file);
+      } catch(error) {
+        syncKeys.delete(key);
+        throw error;
+      }
+      if (syncKeys.size > 2000) syncKeys.delete(syncKeys.values().next().value);
+      return reply(200,{ok:true});
+    }
+    const match = /^\/(submit|image|done|error)\/([a-f0-9-]{36})$/.exec(req.url);
     if (!match || !active?.claimed || match[2] !== active.id) return reply(409,{error:'La solicitud ya no está activa.'});
     const job = active;
+    if (match[1] === 'submit') {
+      if (job.submitted) return reply(409,{error:'La orden ya fue enviada.'});
+      job.submitted = true;
+      clearTimeout(job.timer);
+      job.timer = setTimeout(()=>finish(job.files.length ? null : Error('Flow no devolvió la imagen. Revisa el estado en el proyecto.'),job.files),5*60*1000);
+      return reply(200,{ok:true});
+    }
     if (match[1] === 'done') {
       if (job.files.length) finish(null,job.files);
       else finish(Error('Flow no entregó ninguna imagen.'));
@@ -58,19 +90,28 @@ function createFlowBridge(root, assetPath) {
     if (!ext || job.files.length >= 4 || job.uploading) return reply(415,{error:'Formato o cantidad de imágenes incompatible.'});
     job.uploading = true;
     try {
-      const chunks = [];
-      let length = 0;
-      for await (const chunk of req) {
-        length += chunk.length;
-        if (length > imageLimit) throw Error('La imagen supera 20 MiB.');
-        chunks.push(chunk);
+      const file = await receiveImage(req,ext,'Google Flow '+(job.files.length+1));
+      if (active !== job) {
+        await fs.unlink(assetPath(file.id));
+        return reply(409,{error:'La solicitud se canceló.'});
       }
-      if (!length || active !== job) return reply(409,{error:'La solicitud caducó o está vacía.'});
-      const id = randomUUID()+'.'+ext;
-      await fs.writeFile(assetPath(id),Buffer.concat(chunks));
-      job.files.push({id,preview:id,name:'Google Flow '+(job.files.length+1)+'.'+ext});
+      job.files.push(file);
       return reply(200,{ok:true});
     } finally { job.uploading = false; }
+  }
+
+  async function receiveImage(req,ext,name) {
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of req) {
+      length += chunk.length;
+      if (length > imageLimit) throw Error('La imagen supera 20 MiB.');
+      chunks.push(chunk);
+    }
+    if (!length) throw Error('Flow devolvió un archivo vacío.');
+    const id = randomUUID()+'.'+ext;
+    await fs.writeFile(assetPath(id),Buffer.concat(chunks));
+    return {id,preview:id,name:name+'.'+ext};
   }
 
   return {
@@ -92,6 +133,18 @@ function createFlowBridge(root, assetPath) {
       server.listen(port,'127.0.0.1',()=>{availability='';});
     },
     stop() { finish(Error('Barzaj se cerró.')); server?.close(); },
+    sync(enabled) {
+      if (availability) throw Error(availability);
+      syncEnabled = enabled === true;
+    },
+    syncState() {
+      return {connected:Date.now()-lastPoll<=75000,files:synced.splice(0)};
+    },
+    cancel() {
+      if (!active) return false;
+      finish(Error('Se canceló la espera en Barzaj. Si Flow ya empezó, la generación puede seguir en el navegador.'));
+      return true;
+    },
     pairingCode() { if (availability) throw Error(availability); return token; },
     generate(prompt) {
       if (availability) throw Error(availability);
@@ -99,7 +152,7 @@ function createFlowBridge(root, assetPath) {
       if (active) throw Error('Ya hay una solicitud de Flow en curso.');
       if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 12000) throw Error('Escribe una instrucción de hasta 12.000 caracteres.');
       return new Promise((resolve,reject)=>{
-        const timer = setTimeout(()=>finish(Error('Flow tardó demasiado en responder. Revisa el proyecto antes de volver a enviar.')),6*60*1000);
+        const timer = setTimeout(()=>finish(Error('Flow tardó demasiado en responder. Revisa el proyecto antes de volver a enviar.')),85000);
         active = {id:randomUUID(),prompt:prompt.trim(),files:[],resolve,reject,timer};
       });
     }

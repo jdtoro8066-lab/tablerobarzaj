@@ -27,8 +27,8 @@ Abre **IA**, elige un proveedor y configura la URL base, el modelo y, si corresp
 
 1. Abre `chrome://extensions` en Chrome o `edge://extensions` en Edge. Activa **Modo de desarrollador**, elige **Cargar descomprimida** y selecciona la carpeta `flow-extension` que viene junto a `Barzaj.exe`.
 2. En ese navegador, inicia sesión en Google Flow y abre la página principal de un proyecto. Selecciona el modo **Imagen** con un modelo Nano Banana y deja vacío el cuadro de instrucciones. Usa el navegador en una ventana abierta durante la generación.
-3. En Barzaj, abre **Imágenes → Activar Flow**. En la pestaña del proyecto, abre la extensión y pulsa **Conectar este proyecto**. La extensión toma el código del portapapeles al pulsar el botón. Puedes usar el proyecto de la cuenta de Google que tengas abierta en esa pestaña.
-4. Escribe una instrucción en el panel **Imágenes** de Barzaj y pulsa **Generar con Flow**. Espera a que las imágenes aparezcan como capas. Si cierras y vuelves a abrir la pestaña del proyecto, vuelve a conectarla con la extensión.
+3. En Barzaj, abre **Imágenes → Conectar Flow**. En la pestaña del proyecto, abre la extensión y pulsa **Conectar este proyecto**. La extensión toma el código del portapapeles al pulsar el botón. Puedes usar el proyecto de la cuenta de Google que tengas abierta en esa pestaña.
+4. En Barzaj, pulsa **Recibir imágenes de Flow** y espera el estado de proyecto conectado. Después escribe y genera normalmente en Flow. Las imágenes nuevas detectadas durante la generación aparecen como capas. Mantén el proyecto y Barzaj abiertos. También puedes enviar una orden desde Barzaj con **Generar con Flow**.
 
 El código de conexión es local y no es la contraseña de Google. La extensión usa la sesión que ya tengas abierta en el navegador. Se aplica la configuración de imágenes del proyecto y los límites de tu cuenta. Barzaj incorpora la imagen que se muestra en la tarjeta de Flow. Si Flow cambia su interfaz o solicita una verificación, abre el proyecto para revisar el aviso.
 

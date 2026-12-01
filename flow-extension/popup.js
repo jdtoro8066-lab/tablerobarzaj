@@ -2,7 +2,7 @@ const status = document.getElementById('status');
 document.getElementById('pair').onclick = async () => {
   try {
     const code = (await navigator.clipboard.readText().catch(()=>'' )).trim();
-    if (!/^[a-f0-9]{64}$/.test(code)) throw Error('Pulsa Activar Flow en Barzaj y vuelve a conectar.');
+    if (!/^[a-f0-9]{64}$/.test(code)) throw Error('Pulsa Conectar Flow en Barzaj y vuelve a conectar.');
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
     const url = new URL(tab.url);
     const project = /^\/project\/([a-f0-9-]{36})\/?$/i.exec(url.pathname)?.[1];

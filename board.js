@@ -360,19 +360,41 @@ if(api) {
   $('flow').onclick=run(()=>api.flow());
   $('flow-activate').onclick=run(async()=>{
     await api['flow-copy-code']();
-    $('flow-generate').disabled=false;
-    $('flow-activate').textContent='Volver a activar Flow';
     $('flow-help').textContent='En la pestaña de tu proyecto, abre la extensión y pulsa Conectar este proyecto.';
     status('Código preparado para la extensión de Flow.');
   });
+  let receivingFlow=false;
+  let readingFlow=false;
+  async function readFlow() {
+    if (readingFlow || !receivingFlow) return;
+    readingFlow=true;
+    try {
+      const {connected,files}=await api['flow-sync-state']();
+      if (receivingFlow) $('flow-sync-state').textContent=connected
+        ? 'Deja abierto el proyecto. Genera en Flow para recibir las imágenes aquí.'
+        : 'Esperando el proyecto conectado en Edge o Chrome.';
+      if (files.length) {addFiles(files);imageChat(files.length+' imagen(es) recibidas desde Flow.');}
+    } finally {readingFlow=false;}
+  }
+  $('flow-sync').onclick=run(async()=>{
+    await api['flow-sync'](!receivingFlow);
+    receivingFlow=!receivingFlow;
+    $('flow-sync').textContent=receivingFlow?'Pausar recepción':'Recibir imágenes de Flow';
+    $('flow-sync').setAttribute('aria-pressed',String(receivingFlow));
+    $('flow-sync-state').textContent=receivingFlow?'Comprobando conexión…':'Recepción pausada.';
+    await readFlow();
+  });
+  setInterval(run(readFlow),1200);
   $('flow-generate').onclick=run(async()=>{
     const button=$('flow-generate');
     button.disabled=true;
+    $('flow-cancel').hidden=false;
     try {
       status('Esperando las imágenes de Google Flow…');
       await generateImage(prompt=>api['flow-generate'](prompt));
-    } finally {button.disabled=false;}
+    } finally {button.disabled=false;$('flow-cancel').hidden=true;}
   });
+  $('flow-cancel').onclick=run(()=>api['flow-cancel']());
   $('copy').onclick=run(async()=>{
     await api['copy-text'](instructions+'\nEstado del tablero:\n'+JSON.stringify(inventory(),null,2));
     status('Copia lista para pegar en ChatGPT u otro chat.');

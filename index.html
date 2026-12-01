@@ -22,9 +22,11 @@
 <div id="image-panel" hidden>
 <div id="image-chat" aria-live="polite"></div>
 <label>Instrucción para la imagen<textarea id="image-prompt" rows="4" placeholder="Describe la imagen que quieres generar"></textarea></label>
-<div class="row"><button id="flow-activate">Activar Flow</button><button id="flow">Abrir Google Flow</button></div>
-<p id="flow-help">Activa Flow y conecta el proyecto desde la extensión del navegador.</p>
-<button id="flow-generate" class="accent" disabled>Generar con Flow</button>
+<div class="row"><button id="flow-activate">Conectar Flow</button><button id="flow">Abrir Google Flow</button></div>
+<div class="row"><button id="flow-sync" aria-pressed="false">Recibir imágenes de Flow</button></div>
+<p id="flow-sync-state" role="status"></p>
+<p id="flow-help">Si aún no vinculaste un proyecto, pulsa Conectar Flow.</p>
+<button id="flow-generate" class="accent">Generar con Flow</button> <button id="flow-cancel" hidden>Cancelar espera</button>
 <details><summary>Generar con otro proveedor</summary>
 <label>Modelo de imágenes<input id="imageModel" placeholder="Modelo compatible con b64_json"></label>
 <div class="row"><button id="reference" title="Envía la vista previa seleccionada al proveedor configurado en IA">Analizar referencia</button><button id="generate">Generar imagen</button></div></details>
