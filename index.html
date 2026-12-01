@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="brand"><i>✦</i><div><strong>Barzaj</strong><small>El Octavo Nombre</small></div></div><div class="actions"><button id="section">＋ Sección</button><button id="note">＋ Nota</button><button id="import" class="accent">↑ Importar archivo</button><button id="ai-toggle">✦ IA</button><button id="update">Buscar actualizaciones</button></div></header>
+<header><div class="brand"><i>✦</i><div><strong>Barzaj</strong><small>El Octavo Nombre</small></div></div><div class="actions"><button id="section">＋ Sección</button><button id="note">＋ Nota</button><button id="import" class="accent">↑ Importar archivo</button><button id="delete-layer" disabled>Eliminar capa</button><button id="ai-toggle">✦ IA</button><button id="image-toggle">Imágenes</button><button id="update">Buscar actualizaciones</button></div></header>
 <main>
 <aside><h2>Secciones</h2><div id="sections"></div><h2>Capas</h2><div id="layers"></div></aside>
 <div id="workspace" tabindex="0"><div id="world"></div><div id="empty"><span>✦</span><h1>Barzaj</h1><p>Crea una sección, escribe una nota o importa un archivo.</p></div><footer><button id="minus" aria-label="Alejar">−</button><button id="reset" title="Restablecer vista">100 %</button><button id="plus" aria-label="Acercar">＋</button><small>Arrastra el fondo para moverte · Rueda para zoom</small></footer></div>
@@ -18,10 +18,17 @@
 <label>Clave API (solo esta sesión)<input type="password" id="key" autocomplete="off"></label>
 <div id="chat" aria-live="polite"></div><textarea id="prompt" rows="3" placeholder="Pide mover una capa o conversa con el modelo"></textarea>
 <div class="row"><button id="send" class="accent">Enviar</button><button id="apply" hidden>Aplicar cambios</button></div>
+<div class="row"><button id="copy">Copiar tablero</button><button id="paste">Pegar acciones</button></div></div>
+<div id="image-panel" hidden>
+<div id="image-chat" aria-live="polite"></div>
+<label>Instrucción para la imagen<textarea id="image-prompt" rows="4" placeholder="Describe la imagen que quieres generar"></textarea></label>
+<div class="row"><button id="flow-activate">Activar Flow</button><button id="flow">Abrir Google Flow</button></div>
+<p id="flow-help">Activa Flow y conecta el proyecto desde la extensión del navegador.</p>
+<button id="flow-generate" class="accent" disabled>Generar con Flow</button>
+<details><summary>Generar con otro proveedor</summary>
 <label>Modelo de imágenes<input id="imageModel" placeholder="Modelo compatible con b64_json"></label>
-<div class="row"><button id="reference" title="Envía la vista previa seleccionada al proveedor configurado">Analizar referencia</button><button id="generate">Generar imagen</button><button id="flow">Abrir Google Flow</button></div>
-<div class="row"><button id="flow-generate">Generar con Flow</button><button id="flow-code">Copiar código de Flow</button></div>
-<div class="row"><button id="copy">Copiar tablero</button><button id="paste">Pegar acciones</button></div></div></aside>
+<div class="row"><button id="reference" title="Envía la vista previa seleccionada al proveedor configurado en IA">Analizar referencia</button><button id="generate">Generar imagen</button></div></details>
+</div></aside>
 </main>
 <div id="status" role="status">Tablero local</div>
 <dialog id="repository"><form method="dialog"><h2>Repositorio de actualizaciones</h2><label>Usuario/repositorio<input id="repo" placeholder="usuario/barzaj-tablero" pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+" required></label><div class="row"><button value="cancel" formnovalidate>Cancelar</button><button value="check" class="accent">Guardar y buscar</button></div></form></dialog>

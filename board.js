@@ -7,7 +7,7 @@ const defaults = {provider:'local',endpoint:'http://localhost:11434/v1',model:''
 const viewport = {x:0,y:0,zoom:1};
 const cache = new Map();
 let state = {items:[],settings:{...defaults}};
-let selected, drag, aiOpen = false, plan;
+let selected, drag, activePanel = null, plan;
 let messages = [];
 let undo = [];
 
@@ -94,11 +94,22 @@ function render() {
   $('layers').parentElement.scrollTop=scroll;
   inspector();
 }
+function deleteLayer(item) {
+  if (!item || item.locked) return;
+  commit(()=>{
+    state.items=state.items.filter(layer=>layer.id!==item.id);
+    selected=null;
+  });
+}
 function inspector() {
   const item=state.items.find(item=>item.id===selected);
-  $('right').hidden=!item&&!aiOpen;
-  $('panel-title').textContent=item?'Propiedades':'IA';
-  $('ai-panel').hidden=!aiOpen;
+  $('right').hidden=!item&&!activePanel;
+  $('delete-layer').disabled=!item||item.locked;
+  $('ai-toggle').setAttribute('aria-pressed',String(activePanel==='ai'));
+  $('image-toggle').setAttribute('aria-pressed',String(activePanel==='image'));
+  $('panel-title').textContent=activePanel==='image'?'Chat de imágenes':activePanel==='ai'?'IA':'Propiedades';
+  $('ai-panel').hidden=activePanel!=='ai';
+  $('image-panel').hidden=activePanel!=='image';
   const panel=$('inspector');
   panel.replaceChildren();
   if(!item) return;
@@ -121,7 +132,7 @@ function inspector() {
     commit(()=>{state.items.splice(old,1);state.items.splice(next,0,item);});
   }
   row.append(button('↑',()=>reorder(1),'Subir capa'),button('↓',()=>reorder(-1),'Bajar capa'));
-  const remove=button('Eliminar',()=>commit(()=>{state.items=state.items.filter(layer=>layer!==item);selected=null;}));
+  const remove=button('Eliminar',()=>deleteLayer(item));
   remove.disabled=item.locked;
   row.append(remove);
   if(item.kind==='file') {
@@ -157,7 +168,10 @@ if(api) {
     addFiles(files);
     if(errors.length) status(errors.join(' · '));
   });
-  $('ai-toggle').onclick=()=>{aiOpen=!aiOpen;inspector();};
+  const togglePanel=panel=>{activePanel=activePanel===panel?null:panel;inspector();};
+  $('ai-toggle').onclick=()=>togglePanel('ai');
+  $('image-toggle').onclick=()=>togglePanel('image');
+  $('delete-layer').onclick=()=>deleteLayer(state.items.find(item=>item.id===selected));
   $('minus').onclick=()=>zoom(1/1.2);
   $('plus').onclick=()=>zoom(1.2);
   $('reset').onclick=()=>{Object.assign(viewport,{x:0,y:0,zoom:1});camera();};
@@ -203,7 +217,13 @@ if(api) {
   workspace.addEventListener('pointerup',finishDrag);
   workspace.addEventListener('pointercancel',finishDrag);
   document.addEventListener('keydown',e=>{
-    if(!((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z')||e.target.matches('input,textarea')||!undo.length) return;
+    if(e.target.closest?.('input, textarea, select, [contenteditable], dialog')) return;
+    if(e.key==='Delete'&&!e.ctrlKey&&!e.metaKey&&!e.altKey) {
+      const item=state.items.find(item=>item.id===selected);
+      if(item&&!item.locked) { e.preventDefault();deleteLayer(item); }
+      return;
+    }
+    if(!((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z')||!undo.length) return;
     e.preventDefault();state.items=JSON.parse(undo.pop());render();save();
   });
   $('update').onclick=()=>{
@@ -315,25 +335,42 @@ if(api) {
     else chat('IA',reply);
   }));
   $('apply').onclick=run(()=>changeBoard(plan));
+  function imageChat(text) {
+    const log=$('image-chat');
+    log.append(node('p',text));
+    log.scrollTop=log.scrollHeight;
+  }
+  async function generateImage(produce) {
+    const prompt=$('image-prompt').value.trim();
+    if(!prompt) throw Error('Escribe una instrucción en el chat de imágenes.');
+    imageChat('Tú · '+prompt);
+    try {
+      const files=await produce(prompt);
+      addFiles(files);
+      imageChat(files.length===1?'Imagen añadida al tablero.':files.length+' imágenes añadidas al tablero.');
+    } catch(error) {
+      imageChat(error.message.replace(/^Error invoking remote method '[^']+': Error: /,''));
+      throw error;
+    }
+  }
   $('generate').onclick=run(()=>request('generate',async()=>{
-    const content=$('prompt').value.trim();
-    if(!content||!state.settings.imageModel) throw Error('Escribe la descripción y el modelo de imágenes.');
-    status('Generando imagen…');
-    addFiles([await api.ai(state.settings,[{role:'user',content}],true)]);
+    if(!state.settings.imageModel) throw Error('Configura el proveedor en IA y escribe el modelo de imágenes.');
+    await generateImage(async prompt=>[await api.ai(state.settings,[{role:'user',content:prompt}],true)]);
   }));
   $('flow').onclick=run(()=>api.flow());
-  $('flow-code').onclick=run(async()=>{
+  $('flow-activate').onclick=run(async()=>{
     await api['flow-copy-code']();
-    status('Código copiado. Pégalo en la extensión de Barzaj para Flow.');
+    $('flow-generate').disabled=false;
+    $('flow-activate').textContent='Volver a activar Flow';
+    $('flow-help').textContent='En la pestaña de tu proyecto, abre la extensión y pulsa Conectar este proyecto.';
+    status('Código preparado para la extensión de Flow.');
   });
   $('flow-generate').onclick=run(async()=>{
-    const prompt=$('prompt').value.trim();
-    if(!prompt) throw Error('Escribe la instrucción para Google Flow.');
     const button=$('flow-generate');
     button.disabled=true;
     try {
       status('Esperando las imágenes de Google Flow…');
-      addFiles(await api['flow-generate'](prompt));
+      await generateImage(prompt=>api['flow-generate'](prompt));
     } finally {button.disabled=false;}
   });
   $('copy').onclick=run(async()=>{
@@ -346,9 +383,9 @@ if(api) {
     if(!item?.preview||!state.settings.model) throw Error('Selecciona una capa con vista previa y configura un modelo de visión.');
     if(!window.confirm('La vista previa de esta capa se enviará al proveedor configurado. ¿Continuar?')) return;
     status('Analizando referencia…');
-    const reply=await api['reference'](state.settings,item.preview,$('prompt').value.trim());
-    $('prompt').value=reply;
-    chat('Referencia',reply);
+    const reply=await api['reference'](state.settings,item.preview,$('image-prompt').value.trim());
+    $('image-prompt').value=reply;
+    imageChat('Referencia · '+reply);
     status('Instrucción visual preparada.');
   }));
   api.load().then(saved=>{

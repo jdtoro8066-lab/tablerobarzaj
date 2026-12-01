@@ -22,7 +22,7 @@ async function relay(message,sender) {
     }
   }
   const response = await fetch(bridge+route,{method:'POST',headers,body,signal:AbortSignal.timeout(8000)})
-    .catch(()=>{throw Error('No se pudo contactar con Barzaj. Abre Barzaj 0.2.2 y vuelve a conectar.');});
+    .catch(()=>{throw Error('No se pudo contactar con Barzaj. Abre Barzaj y vuelve a conectar.');});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Barzaj no aceptó la respuesta.');
   return result;

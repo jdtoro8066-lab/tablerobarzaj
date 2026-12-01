@@ -10,7 +10,7 @@ El tablero se guarda automáticamente en `%APPDATA%\barzaj-tablero`. El programa
 
 - Arrastra el fondo para recorrer el lienzo. Usa la rueda o los botones de la esquina para hacer zoom.
 - Crea secciones y notas. Puedes mover cada tarjeta desde su título, y cambiar su tamaño desde la esquina inferior derecha.
-- Selecciona una capa para editarla, ordenar su posición o descargar su archivo original. Ctrl+Z deshace cambios en la sesión.
+- Selecciona una capa para editarla, ordenar su posición o descargar su archivo original. Selecciona una capa y usa **Eliminar capa** o **Supr** (desbloquéala primero si corresponde). Ctrl+Z deshace cambios en la sesión.
 - Los PSB y PSD se conservan completos. Para verlos en el lienzo, exporta un PNG en tu editor y usa **Adjuntar vista previa**. Las capas del tablero se controlan de forma independiente de las capas internas de Photoshop.
 
 ## IA
@@ -27,8 +27,8 @@ Abre **IA**, elige un proveedor y configura la URL base, el modelo y, si corresp
 
 1. Abre `chrome://extensions` en Chrome o `edge://extensions` en Edge. Activa **Modo de desarrollador**, elige **Cargar descomprimida** y selecciona la carpeta `flow-extension` que viene junto a `Barzaj.exe`.
 2. En ese navegador, inicia sesión en Google Flow y abre la página principal de un proyecto. Selecciona el modo **Imagen** con un modelo Nano Banana y deja vacío el cuadro de instrucciones. Usa el navegador en una ventana abierta durante la generación.
-3. En Barzaj, abre **IA → Copiar código de Flow**. En la pestaña del proyecto, abre la extensión, pega el código y pulsa **Conectar este proyecto**.
-4. Escribe una instrucción en el panel **IA** de Barzaj y pulsa **Generar con Flow**. Espera a que las imágenes aparezcan como capas. Si cierras y vuelves a abrir la pestaña del proyecto, vuelve a conectarla con la extensión.
+3. En Barzaj, abre **Imágenes → Activar Flow**. En la pestaña del proyecto, abre la extensión y pulsa **Conectar este proyecto**. La extensión toma el código del portapapeles al pulsar el botón. Puedes usar el proyecto de la cuenta de Google que tengas abierta en esa pestaña.
+4. Escribe una instrucción en el panel **Imágenes** de Barzaj y pulsa **Generar con Flow**. Espera a que las imágenes aparezcan como capas. Si cierras y vuelves a abrir la pestaña del proyecto, vuelve a conectarla con la extensión.
 
 El código de conexión es local y no es la contraseña de Google. La extensión usa la sesión que ya tengas abierta en el navegador. Se aplica la configuración de imágenes del proyecto y los límites de tu cuenta. Barzaj incorpora la imagen que se muestra en la tarjeta de Flow. Si Flow cambia su interfaz o solicita una verificación, abre el proyecto para revisar el aviso.
 

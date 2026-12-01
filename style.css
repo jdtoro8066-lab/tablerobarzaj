@@ -113,3 +113,10 @@ footer {
 .item .resize { background:linear-gradient(135deg,transparent 50%,#bc8aff 50%); }
 #chat p { background:#202d4a; }
 #status { background:#0d152a; border-top:1px solid #26385c; }
+
+header .actions { flex-wrap:wrap;justify-content:flex-end; }
+#image-chat { max-height:220px;overflow:auto;overflow-wrap:anywhere; }
+#image-chat p { background:#202d4a;padding:8px;border-radius:7px;color:var(--ink); }
+#image-panel details { margin-top:14px; }
+#image-panel summary { cursor:pointer;color:var(--muted); }
+#image-toggle[aria-pressed="true"],#ai-toggle[aria-pressed="true"] { border-color:#89e8ff; }
