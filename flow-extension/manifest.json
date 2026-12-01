@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Barzaj para Google Flow",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Envía instrucciones desde Barzaj y devuelve imágenes del proyecto de Flow elegido.",
   "permissions": ["storage", "activeTab", "clipboardRead"],
   "host_permissions": ["http://127.0.0.1:48173/*"],

@@ -36,14 +36,22 @@
     const agent = findButton(['Agente de Flow','Flow Agent']);
     if (agent?.getAttribute('aria-pressed') === 'true') agent.click();
     await pause(350);
-    const settings = findButton(['Botón de configuración','Settings button','Settings']);
-    if (!/nano banana|imagen\s*4/i.test(settings?.textContent || '')) {
-      throw Error('Selecciona Imagen y un modelo Nano Banana en el proyecto conectado.');
-    }
-    const count = Math.min(4,Number(/\bx\s*([1-4])\b/i.exec(settings.textContent)?.[1] || 1));
     const editor = [...document.querySelectorAll('.ProseMirror[contenteditable="true"][role="textbox"]')].filter(e=>e.getClientRects().length);
     const send = findButton(sendLabels);
     if (editor.length !== 1 || !send) throw Error('No encontré el cuadro de generación de imágenes de Flow.');
+    const modelName = /nano[\s\u200b-]*banana|imagen\s*4/i;
+    const buttonLabel = button=>[button.innerText,button.getAttribute('aria-label'),button.title].filter(Boolean).join(' ');
+    let controls = send?.parentElement;
+    let settings;
+    while (controls && controls !== document.body && !settings) {
+      const candidates = [...controls.querySelectorAll('button,[role="button"]')].filter(button=>
+        button.getClientRects().length && modelName.test(buttonLabel(button)));
+      if (candidates.length > 1) break;
+      settings = candidates[0];
+      controls = controls.parentElement;
+    }
+    if (!settings) throw Error('Flow no muestra un modelo de imagen junto al botón de generar. En el proyecto, selecciona Imagen y Nano Banana.');
+    const count = Math.min(4,Number(/[x×]\s*([1-4])\b/i.exec(buttonLabel(settings))?.[1] || 1));
     if (editor[0].innerText.trim()) throw Error('El editor de Flow tiene un borrador. Vacíalo antes de generar desde Barzaj.');
     if (groups().some(group=>/^\s*\d{1,3}%\s*$/m.test(group.innerText || ''))) {
       throw Error('Ya hay otra generación en curso en el proyecto. Espera a que termine.');
