@@ -11,6 +11,31 @@ let selected, drag, activePanel = null, plan;
 let messages = [];
 let undo = [];
 
+let connectionCheck=0;
+async function prepareLocalChat() {
+  const check=++connectionCheck;
+  const {provider,endpoint,model}=state.settings;
+  const label=$('local-status');
+  label.textContent='';
+  if(activePanel!=='ai' || provider!=='local' ||
+     !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):11434\/v1\/?$/i.test(endpoint)) return;
+  label.textContent='Conectando con Ollama…';
+  try {
+    const models=await api['ollama-models'](endpoint);
+    if(check!==connectionCheck) return;
+    const chosen=model || models[0];
+    if(!models.includes(chosen)) {
+      label.textContent=models.length?'Ollama conectado. Elige un modelo instalado: '+models.join(', '):'Ollama conectado. Instala un modelo para conversar.';
+      return;
+    }
+    if(!model) { $('model').value=state.settings.model=chosen; save(); }
+    label.textContent='Ollama conectado. Cargando '+chosen+'…';
+    const ready=await api['ollama-warm'](endpoint,chosen).catch(()=>false);
+    if(check===connectionCheck) label.textContent=ready?'Ollama conectado · '+chosen+' listo.':'Ollama conectado. No se pudo precargar el modelo.';
+  } catch {
+    if(check===connectionCheck) label.textContent='Ollama no respondió. Comprueba que esté abierto en Windows.';
+  }
+}
 function status(message) { $('status').textContent = message; }
 function report(error) { status(error.message.replace(/^Error invoking remote method '[^']+': Error: /,'')); }
 function run(action) { return (...args) => Promise.resolve().then(()=>action(...args)).catch(report); }
@@ -168,7 +193,7 @@ if(api) {
     addFiles(files);
     if(errors.length) status(errors.join(' · '));
   });
-  const togglePanel=panel=>{activePanel=activePanel===panel?null:panel;inspector();};
+  const togglePanel=panel=>{activePanel=activePanel===panel?null:panel;inspector();prepareLocalChat();};
   $('ai-toggle').onclick=()=>togglePanel('ai');
   $('image-toggle').onclick=()=>togglePanel('image');
   $('delete-layer').onclick=()=>deleteLayer(state.items.find(item=>item.id===selected));
@@ -313,6 +338,7 @@ if(api) {
         $('endpoint').value=state.settings.endpoint=providerUrls[$(field).value];
       }
       save();
+      if(field!=='imageModel') prepareLocalChat();
     };
   }
   async function request(buttonId,task) {
@@ -443,5 +469,6 @@ if(api) {
     if(saved) state={items:saved.items,settings:{...defaults,...saved.settings}};
     for(const field of settingsFields) $(field).value=state.settings[field];
     render();
+    prepareLocalChat();
   }).catch(report);
 }

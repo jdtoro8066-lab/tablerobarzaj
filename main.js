@@ -88,6 +88,33 @@ app.on('before-quit',event=>{
 });
 handle('check-update',()=>updater.check());
 handle('key', key => {sessionKey = String(key).trim();});
+function ollamaBase(endpoint) {
+  const url=new URL(endpoint);
+  if (!['localhost','127.0.0.1','[::1]'].includes(url.hostname) || url.port!=='11434' ||
+      url.protocol!=='http:' || url.username || url.password || url.search || url.hash ||
+      !['/v1','/v1/'].includes(url.pathname)) throw Error('Dirección de Ollama incompatible.');
+  return url.origin;
+}
+handle('ollama-models',async endpoint=>{
+  const response=await fetch(ollamaBase(endpoint)+'/api/tags',{signal:AbortSignal.timeout(3000),redirect:'error'});
+  if (!response.ok) throw Error('Ollama no respondió.');
+  return (await response.json()).models.map(item=>item.name);
+});
+const warming=new Map();
+handle('ollama-warm',async (endpoint,model)=>{
+  const origin=ollamaBase(endpoint);
+  const key=JSON.stringify([origin,model]);
+  if (!warming.has(key)) {
+    warming.set(key,fetch(origin+'/api/generate',{
+      method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model,stream:false,keep_alive:'15m'}),signal:AbortSignal.timeout(300000)
+    }).then(async response=>{
+      const result=await response.json();
+      return response.ok && result.done===true;
+    }).finally(()=>warming.delete(key)));
+  }
+  return warming.get(key);
+});
 async function ask(settings, messages, image) {
   const base = new URL(settings.endpoint);
   const loopback = ['localhost','127.0.0.1','[::1]'].includes(base.hostname);
