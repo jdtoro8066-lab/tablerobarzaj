@@ -16,7 +16,10 @@ async function relay(message,sender) {
   } else if (message.op !== 'claim') {
     if (!['submit','desktop-click','image','done','error'].includes(message.op) || !/^[a-f0-9-]{36}$/.test(message.id)) return {};
     route = '/'+message.op+'/'+message.id;
-    if (message.op === 'desktop-click') headers['X-Flow-Project']=project;
+    if (message.op === 'desktop-click') {
+      headers['X-Flow-Project']=project;
+      if (typeof message.label==='string' && message.label.length<=100) headers['X-Flow-Label']=encodeURIComponent(message.label);
+    }
     if (message.op === 'error') headers['X-Flow-Error'] = encodeURIComponent(message.error.slice(0,350));
   }
   if (message.op === 'image' || message.op === 'sync-image') {
@@ -64,7 +67,52 @@ chrome.runtime.onInstalled.addListener(({reason})=>{
     const tab=await chrome.tabs.get(tabId);
     const url=new URL(tab.url);
     if (url.origin === 'https://flow.google.com' && projectPattern.exec(url.pathname)?.[1] === project) {
+      await chrome.scripting.insertCSS({target:{tabId},files:['calibration.css']});
       await chrome.scripting.executeScript({target:{tabId},files:['flow.js']});
     }
   }).catch(()=>{});
 });
+
+
+const watchName='barzaj-flow-watch';
+let checkingProject;
+function maintainWatch() {
+  chrome.alarms.get(watchName).then(alarm=>{
+    if (!alarm) return chrome.alarms.create(watchName,{periodInMinutes:0.5});
+  }).catch(()=>{});
+}
+function recoveryTick() {
+  if (!checkingProject) checkingProject=recoverProject().catch(()=>{}).finally(()=>{checkingProject=null;});
+  return checkingProject;
+}
+async function recoverProject() {
+  const {code,project,tabId}=await chrome.storage.local.get(['code','project','tabId']);
+  if (!code || !/^[a-f0-9-]{36}$/i.test(project || '')) return;
+  const response=await fetch(bridge+'/watch',{method:'POST',headers:{Authorization:'Bearer '+code},signal:AbortSignal.timeout(7000)});
+  if (!response.ok) return;
+  const result=await response.json();
+  if (result.version && result.version!==chrome.runtime.getManifest().version) {
+    await refreshBundledExtension(result.version);
+    return;
+  }
+  if (!result.pending) return;
+  const projectURL='https://flow.google.com/project/'+project;
+  const matches=tab=>{
+    if (!tab?.url) return false;
+    const url=new URL(tab.url);
+    return url.origin==='https://flow.google.com' && projectPattern.exec(url.pathname)?.[1]===project;
+  };
+  const tabs=await chrome.tabs.query({url:'https://flow.google.com/project/*'});
+  const existing=tabs.filter(matches);
+  if (existing.some(tab=>tab.id===tabId)) return;
+  const current=await chrome.storage.local.get(['code','project','tabId']);
+  if (current.code!==code || current.project!==project || current.tabId!==tabId) return;
+  const target=existing[0] || await chrome.tabs.create({url:projectURL,active:false});
+  await chrome.storage.local.set({tabId:target.id});
+}
+chrome.alarms.onAlarm.addListener(alarm=>{if (alarm.name===watchName) void recoveryTick();});
+chrome.runtime.onStartup.addListener(()=>{maintainWatch();void recoveryTick();});
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if (area==='local' && (changes.code || changes.project)) void recoveryTick();
+});
+maintainWatch();

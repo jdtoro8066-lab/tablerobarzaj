@@ -11,10 +11,21 @@ document.getElementById('pair').onclick = async () => {
     const reply = await chrome.tabs.sendMessage(tab.id,{op:'check-connection'})
       .catch(()=>{throw Error('Recarga esta pestaña de Flow con Ctrl + R y vuelve a conectar.');});
     if (!reply?.ok) throw Error(reply?.error || 'Barzaj no confirmó la conexión con este proyecto.');
-    status.textContent = 'Proyecto conectado. Mantén esta pestaña abierta.';
+    status.textContent = 'Proyecto conectado.';
   } catch (error) { status.textContent = error.message; }
 };
 document.getElementById('disconnect').onclick = async () => {
-  await chrome.storage.local.clear();
+  await chrome.storage.local.remove(['code','project','tabId']);
   status.textContent = 'Proyecto desconectado.';
+};
+
+document.getElementById('calibrate').onclick = async () => {
+  try {
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    const reply=await chrome.tabs.sendMessage(tab.id,{op:'calibrate'});
+    if (!reply?.ok) throw Error('Abre un proyecto de Flow para calibrar la flecha.');
+    window.close();
+  } catch {
+    status.textContent='Abre o recarga un proyecto de Flow y vuelve a pulsar Calibrar flecha.';
+  }
 };

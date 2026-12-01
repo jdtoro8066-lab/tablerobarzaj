@@ -8,7 +8,7 @@ const imageLimit = 20 * 1024 * 1024;
 const types = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/avif':'avif'};
 
 function createFlowBridge(root, assetPath, version, desktopClick) {
-  let token, server, active, lastPoll = 0;
+  let token, server, active, lastPoll = 0, lastWatch = 0;
   let syncEnabled = false;
   const synced = [];
   const syncKeys = new Set();
@@ -34,6 +34,10 @@ function createFlowBridge(root, assetPath, version, desktopClick) {
     if (req.headers.host !== '127.0.0.1:'+port || req.method !== 'POST' ||
         supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) {
       return reply(403,{error:'El código de conexión es incorrecto.'});
+    }
+    if (req.url === '/watch') {
+      lastWatch=Date.now();
+      return reply(200,{pending:Boolean(active && !active.claimed),version});
     }
     if (req.url === '/ping') {
       lastPoll = Date.now();
@@ -83,7 +87,9 @@ function createFlowBridge(root, assetPath, version, desktopClick) {
         return reply(409,{error:'El clic de Windows no está disponible para esta orden.'});
       }
       job.clickAbort=new AbortController();
-      await desktopClick(project,job.clickAbort.signal);
+      const label=decodeURIComponent(req.headers['x-flow-label'] || '').trim();
+      if (label.length>100 || /[\u0000-\u001f]/.test(label)) return reply(400,{error:'La flecha calibrada tiene un nombre inválido.'});
+      await desktopClick(project,job.clickAbort.signal,label);
       return reply(200,{ok:true});
     }
     if (match[1] === 'done') {
@@ -158,7 +164,7 @@ function createFlowBridge(root, assetPath, version, desktopClick) {
     pairingCode() { if (availability) throw Error(availability); return token; },
     generate(prompt) {
       if (availability) throw Error(availability);
-      if (Date.now()-lastPoll > 75000) throw Error('Abre el proyecto conectado en Flow y comprueba que la extensión esté activa.');
+      if (Date.now()-Math.max(lastPoll,lastWatch) > 75000) throw Error('Abre el proyecto conectado en Flow y comprueba que la extensión esté activa.');
       if (active) throw Error('Ya hay una solicitud de Flow en curso.');
       if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 12000) throw Error('Escribe una instrucción de hasta 12.000 caracteres.');
       return new Promise((resolve,reject)=>{

@@ -3,6 +3,75 @@
   const groups = () => [...document.querySelectorAll('[role="group"][aria-label]')];
   const findButton = labels => [...document.querySelectorAll('button[aria-label]')].find(button=>
     labels.includes(button.getAttribute('aria-label')) && button.getClientRects().length);
+  const sendLabels = ['Iniciar generación','Start generation','Generate'];
+  const arrowIcon = button=>/(?:^|\s)arrow_forward(?:\s|$)/.test(button.textContent?.trim() || '');
+  const candidateButtons = ()=>[...document.querySelectorAll('button,[role="button"]')];
+  function calibratedButton(calibration) {
+    if (!calibration) return null;
+    const matches=candidateButtons().filter(button=>button.getClientRects().length &&
+      button.getAttribute('aria-label') === calibration.label &&
+      (sendLabels.includes(calibration.label) || arrowIcon(button)));
+    return matches.length===1 ? matches[0] : null;
+  }
+  let cancelCalibration;
+  function calibrate() {
+    cancelCalibration?.();
+    const panel=document.createElement('aside');
+    panel.id='barzaj-calibration';
+    panel.setAttribute('role','status');
+    const instruction=document.createElement('p');
+    instruction.textContent='Arrastra la mira hasta el centro de la flecha de Generar. También puedes seleccionar la flecha con un clic de calibración.';
+    const cancel=document.createElement('button');
+    cancel.textContent='Cancelar calibración';
+    panel.append(instruction,cancel);
+    const crosshair=document.createElement('div');
+    crosshair.id='barzaj-crosshair';
+    crosshair.textContent='⊕';
+    document.body.append(panel,crosshair);
+    const finish=()=>{
+      document.removeEventListener('click',select,true);
+      document.removeEventListener('keydown',escape,true);
+      crosshair.remove();
+      panel.remove();
+    };
+    cancelCalibration=finish;
+    function escape(event) { if (event.key==='Escape') finish(); }
+    async function saveTarget(target) {
+      const button=target?.closest?.('button,[role="button"]');
+      const label=button?.getAttribute('aria-label')?.trim();
+      if (!label || label.length>100 || !(sendLabels.includes(label)||arrowIcon(button))) {
+        instruction.textContent='La mira debe quedar sobre la flecha de Generar de Flow.';
+        return;
+      }
+      try {
+        await chrome.storage.local.set({calibration:{label}});
+        finish();
+      } catch {
+        instruction.textContent='No se pudo guardar la calibración. Vuelve a abrir la extensión.';
+      }
+    }
+    function select(event) {
+      if (panel.contains(event.target)||crosshair.contains(event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void saveTarget(event.target);
+    }
+    cancel.onclick=finish;
+    document.addEventListener('click',select,true);
+    document.addEventListener('keydown',escape,true);
+    crosshair.onpointerdown=event=>crosshair.setPointerCapture(event.pointerId);
+    crosshair.onpointermove=event=>{
+      if (!crosshair.hasPointerCapture(event.pointerId)) return;
+      crosshair.style.left=event.clientX+'px';
+      crosshair.style.top=event.clientY+'px';
+    };
+    crosshair.onpointerup=event=>{
+      crosshair.style.visibility='hidden';
+      const target=document.elementFromPoint(event.clientX,event.clientY);
+      crosshair.style.visibility='';
+      void saveTarget(target);
+    };
+  }
   const data = image => {
     const url = new URL(image.currentSrc || image.src,location.href);
     return url.origin === location.origin && url.pathname.startsWith('/asb/') ? url.href : '';
@@ -32,7 +101,8 @@
   }
   async function generate({id,prompt}) {
     const initialUrl = location.href;
-    const sendLabels = ['Iniciar generación','Start generation','Generate'];
+    const {calibration}=await chrome.storage.local.get('calibration');
+    const findSend=()=>calibratedButton(calibration)||findButton(sendLabels);
     const agent = findButton(['Agente de Flow','Flow Agent']);
     if (agent?.getAttribute('aria-pressed') === 'true') agent.click();
     await pause(350);
@@ -40,7 +110,7 @@
       .filter(element=>element.getClientRects().length);
     const normalize = value=>value.replace(/\s+/g,' ').trim();
     const editor = editors();
-    const send = findButton(sendLabels);
+    const send = findSend();
     if (editor.length !== 1 || !send) throw Error('No encontré el cuadro de generación de imágenes de Flow.');
     const modelName = /nano[\s\u200b-]*banana|imagen\s*4/i;
     const buttonLabel = button=>[button.innerText,button.getAttribute('aria-label'),button.title].filter(Boolean).join(' ');
@@ -72,7 +142,7 @@
       do {
         if (location.href !== initialUrl) throw Error('El proyecto de Flow cambió antes de enviar.');
         const currentEditors = editors();
-        const arrow = findButton(sendLabels);
+        const arrow = findSend();
         if ((!requireFocus || document.hasFocus()) && currentEditors.length === 1 && normalize(currentEditors[0].innerText) === submitted &&
             arrow?.isConnected && !arrow.disabled && arrow.getAttribute('aria-disabled') !== 'true' &&
             !groups().some(isPending)) return arrow;
@@ -86,7 +156,7 @@
     if (!permit?.ok) throw Error('La orden de Barzaj ya no está activa.');
     const arrow = await readyToSend(true);
     if (permit.desktop) {
-      const response=await relay({op:'desktop-click',id});
+      const response=await relay({op:'desktop-click',id,label:arrow.getAttribute('aria-label')});
       if (!response?.ok) throw Error('Windows no confirmó el clic de Flow.');
     } else arrow.click();
 
@@ -159,7 +229,13 @@
     finally { if (chrome.runtime?.id) setTimeout(poll,1500); }
   }
   chrome.runtime.onMessage.addListener((message,sender,respond)=>{
-    if (sender.id !== chrome.runtime.id || message?.op !== 'check-connection') return;
+    if (sender.id !== chrome.runtime.id) return;
+    if (message?.op === 'calibrate' && /^\/project\/[a-f0-9-]{36}\/?$/i.test(location.pathname)) {
+      calibrate();
+      respond({ok:true});
+      return;
+    }
+    if (message?.op !== 'check-connection') return;
     relay({op:'ping'}).then(respond,error=>respond({error:describeError(error)}));
     return true;
   });

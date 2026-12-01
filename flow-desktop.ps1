@@ -38,9 +38,11 @@ $addressMatches = @($addresses | Where-Object {
 })
 if ($addressMatches.Count -ne 1) { throw 'Windows no pudo verificar la dirección del proyecto de Flow activo.' }
 
+$labels = @('Iniciar generación','Start generation','Generate')
+if ($env:BARZAJ_FLOW_LABEL) { $labels = @($env:BARZAJ_FLOW_LABEL) }
 $buttons = @(FindByType $window ([System.Windows.Automation.ControlType]::Button) | Where-Object {
     $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
-        $_.Current.Name -in 'Iniciar generación','Start generation','Generate'
+        $_.Current.Name -in $labels
 })
 if ($buttons.Count -ne 1) { throw 'Windows no identificó una única flecha de generación habilitada en Flow.' }
 $point = [System.Windows.Point]::new()

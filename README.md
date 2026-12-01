@@ -30,6 +30,8 @@ Abre **IA**, elige un proveedor y configura la URL base, el modelo y, si corresp
 3. En Barzaj, abre **Imágenes → Conectar Flow**. En la pestaña del proyecto, abre la extensión y pulsa **Conectar este proyecto**. La extensión toma el código del portapapeles al pulsar el botón. Puedes usar el proyecto de la cuenta de Google que tengas abierta en esa pestaña.
 4. En Barzaj, pulsa **Recibir imágenes de Flow** y espera el estado de proyecto conectado. Después escribe y genera normalmente en Flow. Las imágenes nuevas detectadas durante la generación aparecen como capas. Mantén el proyecto y Barzaj abiertos. También puedes enviar una orden desde Barzaj con **Generar con Flow**.
 
+Para elegir la flecha desde la extensión, pulsa **Calibrar flecha** y arrastra la mira sobre **Generar**. Se guarda el nombre del botón y se reutiliza al recargar o cambiar de proyecto.
+
 El código de conexión es local y no es la contraseña de Google. La extensión usa la sesión que ya tengas abierta en el navegador. Se aplica la configuración de imágenes del proyecto y los límites de tu cuenta. Barzaj incorpora la imagen que se muestra en la tarjeta de Flow. Si Flow cambia su interfaz o solicita una verificación, abre el proyecto para revisar el aviso.
 
 ## Código y versiones

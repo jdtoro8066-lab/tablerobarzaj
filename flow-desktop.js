@@ -6,11 +6,11 @@ const { promisify } = require('node:util');
 function createDesktopClick() {
   if (process.platform !== 'win32') return undefined;
   const powershell=path.join(process.env.SystemRoot || 'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-  return async (project,signal)=>{
+  return async (project,signal,label)=>{
     const script=await fs.readFile(path.join(__dirname,'flow-desktop.ps1'),'utf8');
     await promisify(execFile)(powershell,[
       '-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')
-    ],{windowsHide:true,timeout:12000,signal,env:{...process.env,BARZAJ_FLOW_PROJECT:project}})
+    ],{windowsHide:true,timeout:12000,signal,env:{...process.env,BARZAJ_FLOW_PROJECT:project,BARZAJ_FLOW_LABEL:label}})
       .catch(error=>{
         const message=String(error.stderr || '').split(/\r?\n/).find(line=>/^(No hay|Edge o Chrome|Windows|La flecha|Cambió|El cursor)/.test(line.trim()));
         throw Error(message?.trim() || 'Windows no pudo pulsar la flecha de Flow. Comprueba que el proyecto esté visible en Edge o Chrome.');
