@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+try {
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 Add-Type @'
 using System;
@@ -58,5 +59,9 @@ if (![BarzajMouse]::SetCursorPos($target.X,$target.Y)) { throw 'Windows no pudo 
 $cursor = [BarzajMouse+POINT]::new()
 if (![BarzajMouse]::GetCursorPos([ref]$cursor) -or $cursor.X -ne $target.X -or $cursor.Y -ne $target.Y -or
     [BarzajMouse]::GetForegroundWindow() -ne $foreground) { throw 'El cursor o la ventana cambió antes del clic.' }
+} catch {
+    [Console]::Out.WriteLine('BARZAJ_CLICK_NOT_SENT')
+    exit 42
+}
 [BarzajMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
 [BarzajMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)

@@ -157,7 +157,10 @@
     const arrow = await readyToSend(true);
     if (permit.desktop) {
       const response=await relay({op:'desktop-click',id,label:arrow.getAttribute('aria-label')});
-      if (!response?.ok) throw Error('Windows no confirmó el clic de Flow.');
+      if (response?.clickInTab) {
+        const currentArrow=await readyToSend(true);
+        currentArrow.click();
+      } else if (!response?.ok) throw Error('Windows no confirmó el clic de Flow.');
     } else arrow.click();
 
     const finishBy = Date.now()+4*60*1000+45000;

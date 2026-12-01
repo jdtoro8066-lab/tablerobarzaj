@@ -89,7 +89,9 @@ function createFlowBridge(root, assetPath, version, desktopClick) {
       job.clickAbort=new AbortController();
       const label=decodeURIComponent(req.headers['x-flow-label'] || '').trim();
       if (label.length>100 || /[\u0000-\u001f]/.test(label)) return reply(400,{error:'La flecha calibrada tiene un nombre inválido.'});
-      await desktopClick(project,job.clickAbort.signal,label);
+      const clicked=await desktopClick(project,job.clickAbort.signal,label);
+      if (active!==job || job.clickAbort.signal.aborted) return reply(409,{error:'La orden ya no está activa.'});
+      if (clicked===false) return reply(200,{ok:false,clickInTab:true});
       return reply(200,{ok:true});
     }
     if (match[1] === 'done') {
