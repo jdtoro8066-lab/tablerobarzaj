@@ -36,7 +36,10 @@
     const agent = findButton(['Agente de Flow','Flow Agent']);
     if (agent?.getAttribute('aria-pressed') === 'true') agent.click();
     await pause(350);
-    const editor = [...document.querySelectorAll('.ProseMirror[contenteditable="true"][role="textbox"]')].filter(e=>e.getClientRects().length);
+    const editors = () => [...document.querySelectorAll('.ProseMirror[contenteditable="true"][role="textbox"]')]
+      .filter(element=>element.getClientRects().length);
+    const normalize = value=>value.replace(/\s+/g,' ').trim();
+    const editor = editors();
     const send = findButton(sendLabels);
     if (editor.length !== 1 || !send) throw Error('No encontré el cuadro de generación de imágenes de Flow.');
     const modelName = /nano[\s\u200b-]*banana|imagen\s*4/i;
@@ -52,22 +55,36 @@
     }
     if (!settings) throw Error('Flow no muestra un modelo de imagen junto al botón de generar. En el proyecto, selecciona Imagen y Nano Banana.');
     const count = Math.min(4,Number(/[x×]\s*([1-4])\b/i.exec(buttonLabel(settings))?.[1] || 1));
-    if (editor[0].innerText.trim()) throw Error('El editor de Flow tiene un borrador. Vacíalo antes de generar desde Barzaj.');
-    if (groups().some(group=>/^\s*\d{1,3}%\s*$/m.test(group.innerText || ''))) {
+    const submitted = normalize(prompt);
+    const draft = normalize(editor[0].innerText);
+    if (draft && draft !== submitted) throw Error('El editor de Flow tiene otro borrador. Guárdalo o vacíalo antes de generar.');
+    if (groups().some(isPending)) {
       throw Error('Ya hay otra generación en curso en el proyecto. Espera a que termine.');
     }
     const baseline = new Set(images());
-    const submitted = prompt.replace(/\s+/g,' ').trim();
-    editor[0].focus();
-    document.execCommand('insertText',false,submitted);
-    await pause(200);
-    if (location.href !== initialUrl || send.disabled || send.getAttribute('aria-disabled') === 'true' ||
-        editor[0].innerText.trim() !== submitted) throw Error('Flow no aceptó la instrucción. Revisa el proyecto antes de reintentar.');
-    const permit = await relay({op:'submit',id});
-    if (!permit?.ok || location.href !== initialUrl || send.disabled || !send.isConnected) {
-      throw Error('La orden de Barzaj ya no está activa o cambió el editor de Flow.');
+    const previousGroups = new Set(groups());
+    if (!draft) {
+      editor[0].focus();
+      document.execCommand('insertText',false,submitted);
     }
-    send.click();
+    async function readyToSend() {
+      const deadline = Date.now()+4500;
+      do {
+        if (location.href !== initialUrl) throw Error('El proyecto de Flow cambió antes de enviar.');
+        const currentEditors = editors();
+        const arrow = findButton(sendLabels);
+        if (currentEditors.length === 1 && normalize(currentEditors[0].innerText) === submitted &&
+            arrow?.isConnected && !arrow.disabled && arrow.getAttribute('aria-disabled') !== 'true' &&
+            !groups().some(isPending)) return arrow;
+        await pause(100);
+      } while (Date.now() < deadline);
+      throw Error('Flow dejó la instrucción como borrador. La flecha no quedó lista para enviarla.');
+    }
+    await readyToSend();
+    const permit = await relay({op:'submit',id});
+    if (!permit?.ok) throw Error('La orden de Barzaj ya no está activa.');
+    const arrow = await readyToSend();
+    arrow.click();
 
     const finishBy = Date.now()+4*60*1000+45000;
     let queued = false;
@@ -76,8 +93,8 @@
     while (Date.now() < finishBy && delivered.size < count) {
       await pause(700);
       if (location.href !== initialUrl) throw Error('El proyecto cambió mientras Flow generaba.');
-      queued ||= groups().some(group=>group.getAttribute('aria-label') === submitted) ||
-        (editor[0].isConnected && !editor[0].innerText.trim());
+      queued ||= groups().some(group=>!previousGroups.has(group) && group.getAttribute('aria-label') === submitted) ||
+        editors().some(element=>!normalize(element.innerText));
       if (!queued && Date.now() > receiptDeadline) {
         throw Error('Flow no confirmó el envío de la instrucción. Revisa si hay un aviso en el navegador.');
       }
