@@ -9,7 +9,7 @@
   };
   const images = () => groups().flatMap(group=>[...group.querySelectorAll('img[src]')]).map(data).filter(Boolean);
   async function relay(message) {
-    const result = await chrome.runtime.sendMessage(message);
+    const result = await chrome.runtime.sendMessage({...message,page:location.href});
     if (result?.error) throw Error(result.error);
     return result;
   }
@@ -86,5 +86,10 @@
     } catch { /* Barzaj puede estar cerrado o la pestaña desconectada. */ }
     finally { setTimeout(poll,1500); }
   }
+  chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+    if (sender.id !== chrome.runtime.id || message?.op !== 'check-connection') return;
+    relay({op:'ping'}).then(respond,error=>respond({error:describeError(error)}));
+    return true;
+  });
   poll();
 })();

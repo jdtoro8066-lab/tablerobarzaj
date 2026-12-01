@@ -2,12 +2,14 @@ const bridge = 'http://127.0.0.1:48173';
 const projectPattern = /^\/project\/([a-f0-9-]{36})\/?$/i;
 async function relay(message,sender) {
   if (!sender.tab || sender.frameId !== 0 || typeof message?.op !== 'string') return {};
-  const url = new URL(sender.url);
+  const origin = new URL(sender.url).origin;
+  const url = new URL(message.page || sender.url);
   const {code,project,tabId} = await chrome.storage.local.get(['code','project','tabId']);
-  if (!code || !project || sender.tab.id !== tabId || url.origin !== 'https://flow.google.com' ||
+  if (!code || !project || sender.tab.id !== tabId || origin !== 'https://flow.google.com' || url.origin !== 'https://flow.google.com' ||
       projectPattern.exec(url.pathname)?.[1] !== project) return {};
   let route = '/claim', headers = {Authorization:'Bearer '+code}, body;
-  if (message.op !== 'claim') {
+  if (message.op === 'ping') route = '/ping';
+  else if (message.op !== 'claim') {
     if (!['image','done','error'].includes(message.op) || !/^[a-f0-9-]{36}$/.test(message.id)) return {};
     route = '/'+message.op+'/'+message.id;
     if (message.op === 'error') headers['X-Flow-Error'] = encodeURIComponent(message.error.slice(0,350));
@@ -19,7 +21,8 @@ async function relay(message,sender) {
       if ((body.size ?? body.byteLength)>20*1024*1024) throw Error('La imagen de Flow supera 20 MiB.');
     }
   }
-  const response = await fetch(bridge+route,{method:'POST',headers,body,signal:AbortSignal.timeout(30000)});
+  const response = await fetch(bridge+route,{method:'POST',headers,body,signal:AbortSignal.timeout(8000)})
+    .catch(()=>{throw Error('No se pudo contactar con Barzaj. Abre Barzaj 0.2.2 y vuelve a conectar.');});
   const result = await response.json();
   if (!response.ok) throw Error(result.error || 'Barzaj no aceptó la respuesta.');
   return result;

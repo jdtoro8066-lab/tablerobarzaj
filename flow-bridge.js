@@ -31,6 +31,10 @@ function createFlowBridge(root, assetPath) {
         supplied.length !== expected.length || !timingSafeEqual(supplied,expected)) {
       return reply(403,{error:'El código de conexión es incorrecto.'});
     }
+    if (req.url === '/ping') {
+      lastPoll = Date.now();
+      return reply(200,{ok:true});
+    }
     if (req.url === '/claim') {
       lastPoll = Date.now();
       const job = active && !active.claimed ? {id:active.id,prompt:active.prompt} : null;
