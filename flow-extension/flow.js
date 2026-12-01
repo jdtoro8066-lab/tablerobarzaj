@@ -77,13 +77,14 @@
   }
   async function poll() {
     try {
+      if (!/^\/project\/[a-f0-9-]{36}\/?$/i.test(location.pathname)) return;
       const result = await relay({op:'claim'});
       if (result?.job) {
         try { await generate(result.job); }
         catch(error) { await relay({op:'error',id:result.job.id,error:describeError(error)}); }
       }
     } catch { /* Barzaj puede estar cerrado o la pestaña desconectada. */ }
-    setTimeout(poll,1500);
+    finally { setTimeout(poll,1500); }
   }
   poll();
 })();
