@@ -47,3 +47,8 @@ Sube el contenido del ZIP de código a la raíz de un repositorio de GitHub, inc
 La edición portátil para Windows busca y descarga nuevas versiones del repositorio oficial en segundo plano. Comprueba la integridad del ZIP y aplica la actualización al cerrar Barzaj. Abre el mismo `Barzaj.exe` para usar la nueva versión. El tablero se guarda fuera de la carpeta del programa. En la carpeta superior se conserva una copia de la instalación anterior para recuperación.
 
 Para incluir la extensión de Flow en las actualizaciones, cárgala una vez desde la carpeta `flow-extension` que está junto a `Barzaj.exe`. Una extensión cargada desde otro ZIP conserva sus propios archivos.
+
+
+## Mejorar imágenes con NextGenUp
+
+Abre [NextGenUp para Windows](https://github.com/riponcm/nextgenUp/releases/latest) y déjalo abierto. En Barzaj, selecciona una imagen, abre **Imágenes → Mejorar con NextGenUp** y elige **Mejorar sin cambiar el tamaño** o **Ampliar 2×**. Barzaj envía la imagen al motor local de NextGenUp y añade el PNG resultante como una capa nueva junto a la original. Para los tramos unidos de Barzaj, revisa las juntas antes de reemplazar los originales.

@@ -9,6 +9,7 @@ const cache = new Map();
 let state = {items:[],settings:{...defaults}};
 let selected, drag, activePanel = null, plan;
 let messages = [];
+let enhancingImage = false;
 let undo = [];
 
 let connectionCheck=0;
@@ -130,6 +131,7 @@ function inspector() {
   const item=state.items.find(item=>item.id===selected);
   $('right').hidden=!item&&!activePanel;
   $('delete-layer').disabled=!item||item.locked;
+  $('nextgenup-enhance').disabled=enhancingImage||item?.kind!=='file'||!/[.](png|jpe?g|webp|bmp|tiff?)$/i.test(item.asset || '');
   $('ai-toggle').setAttribute('aria-pressed',String(activePanel==='ai'));
   $('image-toggle').setAttribute('aria-pressed',String(activePanel==='image'));
   $('panel-title').textContent=activePanel==='image'?'Chat de imágenes':activePanel==='ai'?'IA':'Propiedades';
@@ -391,6 +393,30 @@ if(api) {
     if(!state.settings.imageModel) throw Error('Configura el proveedor en IA y escribe el modelo de imágenes.');
     await generateImage(async prompt=>[await api.ai(state.settings,[{role:'user',content:prompt}],true)]);
   }));
+  api.onNextGenUpProgress(percent=>{$('nextgenup-progress').textContent='Procesando · '+percent+' %';});
+  $('nextgenup-enhance').onclick=run(async()=>{
+    const item=state.items.find(entry=>entry.id===selected);
+    if (enhancingImage || item?.kind!=='file') return;
+    enhancingImage=true;
+    inspector();
+    const progress=$('nextgenup-progress');
+    progress.textContent='Conectando con NextGenUp…';
+    const position={x:item.x+item.w+25,y:item.y,w:item.w,h:item.h};
+    try {
+      const result=await api['nextgenup-enhance'](item.asset,item.original,$('nextgenup-mode').value);
+      commit(()=>{
+        const copy={...make('file'),...position,name:result.name,asset:result.id,original:result.name,preview:result.preview};
+        state.items.push(copy);
+        selected=copy.id;
+      });
+      progress.textContent='Imagen mejorada añadida junto al original.';
+    } catch(error) {
+      progress.textContent=error.message.replace(/^Error invoking remote method '[^']+': Error: /,'');
+    } finally {
+      enhancingImage=false;
+      inspector();
+    }
+  });
   api.onHordeProgress?.(message=>{$('horde-progress').textContent=message;});
   $('horde-generate').onclick=run(async()=>{
     const button=$('horde-generate');
