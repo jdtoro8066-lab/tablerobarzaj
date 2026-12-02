@@ -7,6 +7,7 @@ const {createFlowBridge} = require('./flow-bridge');
 const {createDesktopClick} = require('./flow-desktop');
 const {createHorde} = require('./horde');
 const {createUpdater} = require('./updater');
+const {setTimeout: pause} = require('node:timers/promises');
 
 let window;
 let sessionKey = '';
@@ -58,6 +59,90 @@ handle('download', async (id,name) => {
   const {filePath} = await dialog.showSaveDialog(window,{defaultPath:path.basename(name)});
   if (filePath) { await fs.copyFile(asset(id),filePath); return true; }
   return false;
+});
+const nextGenUpOrigin = 'http://127.0.0.1:18790';
+const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+async function nextGenUpRequest(route, options) {
+  let response;
+  try {
+    response = await fetch(nextGenUpOrigin + route, {
+      ...options,
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000)
+    });
+  } catch {
+    throw Error('No se pudo comunicar con NextGenUp. Abre su aplicación de escritorio y déjala abierta.');
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Error(data.error || 'NextGenUp respondió con código ' + response.status + '.');
+  }
+  return response;
+}
+
+async function enhanceWithNextGenUp(bytes, filename, mode, reportProgress = () => {}) {
+  if (mode !== 'ai' && mode !== 'ai-enhance') throw Error('Modo de mejora inválido.');
+  const capabilities = await (await nextGenUpRequest('/api/capabilities')).json();
+  if (!capabilities.server_ai) throw Error('El motor de IA de NextGenUp no está disponible.');
+
+  const form = new FormData();
+  form.append('image', new Blob([bytes]), filename);
+  const {task_id: taskId} = await (await nextGenUpRequest('/api/image/upload', {method:'POST', body:form})).json();
+  if (typeof taskId !== 'string' || !/^img_[a-f0-9]{12}$/.test(taskId)) {
+    throw Error('NextGenUp no devolvió una tarea válida.');
+  }
+
+  try {
+    await nextGenUpRequest('/api/image/upscale', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({task_id:taskId, scale:2, mode})
+    });
+    const deadline = Date.now() + 15 * 60_000;
+    while (Date.now() < deadline) {
+      const job = await (await nextGenUpRequest('/api/image/status/' + taskId)).json();
+      if (job.status === 'completed') {
+        const response = await nextGenUpRequest('/api/image/download/' + taskId);
+        const result = Buffer.from(await response.arrayBuffer());
+        if (!result.subarray(0, 8).equals(pngSignature)) throw Error('NextGenUp no devolvió una imagen PNG.');
+        return result;
+      }
+      if (job.status === 'error' || job.status === 'cancelled') {
+        throw Error(job.message || 'NextGenUp no pudo terminar la mejora.');
+      }
+      if (Number.isFinite(job.progress)) reportProgress(Math.max(0, Math.min(100, job.progress)));
+      await pause(1000);
+    }
+    throw Error('NextGenUp superó el tiempo máximo de procesamiento.');
+  } catch (error) {
+    await nextGenUpRequest('/api/image/cancel/' + taskId, {method:'POST'}).catch(() => {});
+    throw error;
+  }
+}
+
+let enhancingImage = false;
+handle('nextgenup-enhance', async (imageId, originalName, mode) => {
+  if (enhancingImage) throw Error('Ya hay una imagen procesándose.');
+  const source = asset(imageId);
+  const ext = path.extname(source).toLowerCase();
+  if (!/^[.](png|jpe?g|webp|bmp|tiff?)$/.test(ext)) {
+    throw Error('Selecciona un PNG, JPG, WebP, BMP o TIFF.');
+  }
+  enhancingImage = true;
+  try {
+    if ((await fs.stat(source)).size > 100 * 1024 * 1024) throw Error('Usa una imagen de hasta 100 MB.');
+    const label = path.parse(path.basename(String(originalName))).name;
+    const bytes = await enhanceWithNextGenUp(await fs.readFile(source), 'barzaj' + ext, mode, percent => {
+      if (window && !window.isDestroyed()) window.webContents.send('nextgenup-progress', percent);
+    });
+    const id = randomUUID() + '.png';
+    await fs.writeFile(asset(id), bytes, {flag:'wx'});
+    const suffix = mode === 'ai' ? ' · NextGenUp 2x' : ' · NextGenUp mejorada';
+    return {id, name:label + suffix + '.png', preview:id};
+  } finally {
+    enhancingImage = false;
+  }
 });
 const horde=createHorde(app.getVersion(),message=>{
   if (window && !window.isDestroyed()) window.webContents.send('horde-progress',message);

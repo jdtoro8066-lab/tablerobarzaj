@@ -23,6 +23,13 @@
 <div class="row"><button id="send" class="accent">Enviar</button><button id="apply" hidden>Aplicar cambios</button></div>
 <div class="row"><button id="copy">Copiar tablero</button><button id="paste">Pegar acciones</button></div></div>
 <div id="image-panel" hidden>
+<details>
+<summary>Mejorar con NextGenUp</summary>
+<p>Abre NextGenUp y selecciona una imagen del tablero.</p>
+<label>Modo<select id="nextgenup-mode"><option value="ai-enhance">Mejorar sin cambiar el tamaño</option><option value="ai">Ampliar 2×</option></select></label>
+<button id="nextgenup-enhance" disabled>Mejorar imagen seleccionada</button>
+<p id="nextgenup-progress" role="status"></p>
+</details>
 <div id="image-chat" aria-live="polite"></div>
 <label>Instrucción para la imagen<textarea id="image-prompt" rows="4" placeholder="Describe la imagen que quieres generar"></textarea></label>
 <div class="row"><button id="horde-generate" class="accent">Generar gratis con AI Horde</button><button id="horde-cancel" hidden>Cancelar</button></div>
